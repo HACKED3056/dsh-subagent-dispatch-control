@@ -1,0 +1,184 @@
+<p align="center">
+  <img src="docs/images/header.png" alt="dsh-subagent-dispatch-control：会话头部徽标与进度面板" width="900">
+</p>
+
+<p align="center">
+  <img alt="version" src="https://img.shields.io/badge/version-2.0.1-6c5ce7?style=flat-square">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-3da639?style=flat-square">
+  <img alt="DSH" src="https://img.shields.io/badge/DSH-0.2.2--0_~_0.3.0-4b6fff?style=flat-square">
+  <img alt="platform" src="https://img.shields.io/badge/platform-web-0b7285?style=flat-square">
+</p>
+
+# dsh-subagent-dispatch-control
+
+dsh-subagent-dispatch-control 是 DSH 子代理派发的决策与控制平面，单个插件包交付，低改动面、低侵入性，不替换官方任何能力。决策层回答「派不派、派几路、用谁、怎么拆」，控制层保证「不越界、可观测、可终止、可追溯」。它不新增子代理运行时，也不改写官方数据，只把官方预留的会话头部槽位与宿主投影接到一层可配置、可审计的控制面上。
+
+## 能力
+
+- **决策层**
+  - `/dispatch <任务描述>` 先用四维评分（可并行性、依赖关系、思考难度、规模）给出建议路数，再进入计划模式，批准后才派发；别名 `/parallel`、`/team`、`/cc`。
+  - 计划正文写清目标、拆分、每路写入范围与验收标准；解析不到显式路数时一律按 1 路保守执行，推荐值只作提示。
+  - `/tier` 维护深度思考、标准、快速三档各自绑定的模型，只改档位配置，不切换当前会话模型。
+  - 三道硬闸：计划闸要求显式路数，进度闸要求 todo 就绪，派发闸要求多路任务建立共享任务。
+  - 模型与思考强度按白名单校验，选择结果按会话保存。
+- **控制层**
+  - 参数注入：按会话把选定路由注入子代理调用，不必每次在调用参数里手写 provider/model。
+  - 并发限流与 `send_interrupt` 三通道硬叫停（宿主中断、中断标志、消息），子代理在下一次工具调用前收尾并把已完成部分写进报告。
+  - 台账：`ledger.jsonl` 记录派发事实，`epochs.jsonl` 记录确认纪元，宿主重启后可重建进度、可复盘。
+- **界面**
+  - 徽标注册在 `conversation.session.header.actions` 槽位，order 11：显示当前子代理路由，点开即可按会话选择模型与思考强度。
+  - 面板同槽位 order 12：头部进度条与逐行状态，加上最近派遣、共享任务、本轮计划三段常驻视图，只读消费宿主投影。
+- **兼容性**
+  - 只注册官方预留槽位的 list 条目，与官方子代理按钮并排，不占用单一槽位。
+  - 可选服务一律 `ctx.get?.()` 加 try/catch 静默降级，宿主缺少投影通道或命令服务时插件照常加载。
+  - 单包交付，无外部运行时依赖，可与其它遵循官方槽位的插件共存。
+
+## 与官方原生对比
+
+DSH 官方提供了 `subagent` 与 Team 能力：主代理可以把任务派给子代理，子代理在独立上下文里跑，跑完把结果回传。官方解决的是「怎么把任务派出去」，但没有提供派出去之后的管理手段，于是留下两个缺口：
+
+1. **决策缺口**：派发决策完全由模型临场判断，没有评分、没有计划、没有审批。
+2. **控制缺口**：派出去之后没有限流、没有进度、没有刹车、没有台账。
+
+| 维度 | 官方原生 | 本项目 |
+|---|---|---|
+| 子代理模型 | 继承主代理路由，或调用时手写 provider/model | 会话头部徽标，按会话选择模型与思考强度，白名单校验 |
+| 并发发起 | 无计划入口，由模型自行判断 | `/dispatch` 评分、计划模式、批准后按路数派发 |
+| 并发边界 | 无 | 计划闸、进度闸、派发闸三道硬闸 |
+| 运行观测 | 仅主代理 todo | 子代理真实完成度、共享任务、本轮计划 |
+| 终止 | 无 | `send_interrupt` 三通道硬叫停，下一次工具调用前收尾 |
+| 可追溯 | 无持久记录 | 磁盘台账，重启后可重建、可复盘 |
+
+<p align="center">
+  <img src="docs/images/pair-header.png" width="820" alt="头部进度条：1 个运行中、1 个已暂停">
+</p>
+
+<p align="center">
+  <img src="docs/images/pair-panel.png" width="650" alt="进度面板：运行中与已暂停两个子代理">
+</p>
+
+<p align="center"><em>同一次派发中的两个子代理：一个正在运行，一个已被用户叫停（已暂停）。<br>头部进度条按「已完成/总数」计算，运行中为蓝色，全部完成为绿色，出现暂停时为橙色角标。<br>面板逐行标注「已完成」「正在进行」「已暂停 · 用户叫停」「已停止 · 任务未收工」。</em></p>
+
+## 安装、更新、卸载
+
+前提：DSH `>=0.2.2-0 <0.3.0`，Node.js `>=24.9.0`。插件以本地目录形式链接进 profile，不需要发布到 npm。
+
+### 手动安装
+
+1. 把解压后的 `dsh-subagent-dispatch-control/` 放到 `~/.dsh/plugins/dsh-subagent-dispatch-control/`。
+2. 在 `~/.dsh/profiles/desktop/package.json` 的 `dependencies` 中加入链接依赖：
+
+```json
+"dsh-subagent-dispatch-control": "link:C:\\Users\\<用户名>\\.dsh\\plugins\\dsh-subagent-dispatch-control"
+```
+
+3. 在 `~/.dsh/profiles/desktop/cordis.patch.yml` 中加入 loader 条目：
+
+```yaml
+- insert:
+    - id: subagent-route-badge
+      name: 'dsh-subagent-dispatch-control'
+      config: {}
+```
+
+从系统托盘退出 DSH 再启动（F5 不会加载新插件）。
+
+### 验证
+
+DevTools Console 执行：
+
+```js
+JSON.parse(localStorage.getItem('tp-batch-idle-diag:last') || '{}').rev
+```
+
+返回 `v2.0.0-merge-20261129` 说明新包已加载。徽标应在会话头部 order 11 位置出现，面板在 order 12 位置、徽标右侧。
+
+### 更新
+
+用新版本整体替换 `~/.dsh/plugins/dsh-subagent-dispatch-control/` 目录内容，profile 的 `dependencies` 与 `cordis.patch.yml` 不需要改动，然后托盘重启。建议先备份旧目录，替换后按上面的方式确认 rev。
+
+### 卸载
+
+1. 删除 `~/.dsh/profiles/desktop/package.json` 中 `dsh-subagent-dispatch-control` 的依赖行。
+2. 删除 `~/.dsh/profiles/desktop/cordis.patch.yml` 中 `id: subagent-route-badge` 的 insert 条目。
+3. 删除 `~/.dsh/plugins/dsh-subagent-dispatch-control/` 目录，托盘重启。
+
+### 升级注意
+
+`id` 必须保留 `subagent-route-badge`：DSH 以 loader 条目 id 作为 settings 命名空间，改掉 id 后既有会话的模型与档位绑定会读不到。只需要换目录内容，不要改条目 id 与包名。
+
+## 使用
+
+```text
+/dispatch 把 docs 拆成 3 路并行审查
+/parallel 重构登录模块并补测试
+/tier
+```
+
+`/dispatch`（别名 `/parallel`、`/team`、`/cc`）按任务的可并行性、依赖、难度、规模给出建议路数并写入计划；`exit_plan_mode` 批准后才开始派发，未批准不执行，空输入显示用法。`/tier` 查看或编辑三档各自绑定的模型，只改档位配置，不切换当前模型。
+
+<p align="center">
+  <img src="docs/images/dispatch.png" width="760" alt="dispatch 命令：评分建议路数并进入计划模式">
+</p>
+
+<p align="center">
+  <img src="docs/images/badge-menu.png" width="520" alt="徽标菜单：继承主代理路由，或指定模型与思考强度">
+</p>
+
+<p align="center"><em>上：/dispatch 评分后进入计划模式，批准前不派发。下：徽标菜单按会话选择路由，可继承主代理，也可指定模型与推理等级。</em></p>
+
+面板三段常驻：最近派遣、共享任务、本轮计划。
+
+<p align="center">
+  <img src="docs/images/panel.png" width="650" alt="进度面板：最近派遣、共享任务、本轮计划">
+</p>
+
+## 文档
+
+- [安装与升级](docs/wiki/安装与升级.md)：安装三步、验证、升级与回滚
+- [使用指南](docs/wiki/使用指南.md)：徽标、进度面板、/dispatch 与 /tier 的操作说明
+- [故障排查](docs/wiki/故障排查.md)：徽标或面板不显示、命令不出现、数据不兼容
+- [Home](docs/wiki/Home.md)：Wiki 导航与一句话说明
+
+## 设计与边界
+
+- 不替换官方。徽标与面板注册在官方预留的 `conversation.session.header.actions` 槽位（order 11 / 12），与官方子代理按钮并排；派发命令走官方命令服务，不接管官方入口。
+- 不接管数据。共享任务板只读展示，不修改任务状态；台账只追加自己的记录，不改官方会话数据。
+- 可降级。宿主缺少投影通道、命令服务或并发服务时，对应功能静默降级，插件其余部分照常工作。
+- 单包交付。徽标、面板、派发控制合并为一个包，避免多包安装与版本错配。
+
+## 兼容性
+
+| 项目 | 支持范围 | 说明 |
+|---|---|---|
+| DSH 宿主 | `>=0.2.2-0 <0.3.0` | 依赖会话头部槽位、投影与命令服务 |
+| Node.js | `>=24.9.0` | 与宿主同版本运行时，无额外原生依赖 |
+| 平台 | Windows、macOS、Linux（跟随宿主） | 不含平台特定二进制，界面由宿主前端渲染；日常验证在 Windows 桌面版完成 |
+| 其它插件 | 遵循官方槽位即可共存 | 只注册 list 条目，不占单一槽位 |
+
+## 许可证
+
+本项目以 **MIT** 许可分发，见 [LICENSE](LICENSE)。
+
+## 生态与联动
+
+本项目与官方 Team / 子代理能力并排工作，而不是替代它们：
+
+| 位置 | 官方能力 | 本项目 | 关系 |
+|---|---|---|---|
+| 会话头部 actions | 子代理相关按钮 | 徽标 order 11、面板 order 12 | 并排注册，不替换 |
+| 子代理派发 | `subagent` 与 Team | 在派发前后加评分、审批、限流与台账 | 包裹调用路径，不接管执行 |
+| 共享任务板 | 官方任务数据 | 只读展示 | 不改状态 |
+
+两者的衔接只通过宿主公开服务与投影完成，没有对官方内部模块的代码耦合，也不锁定官方实现版本。因此它可以同其它遵循官方槽位的插件共存；同时安装后是否出现额外的联动界面，取决于各插件自身注册的槽位与 order，本项目不做假设。
+
+## 维护与反馈
+
+欢迎通过 issue 反馈问题、通过 PR 提交改进。提交问题时建议附上：
+
+- DSH 与 Node.js 版本，以及操作系统；
+- 会话头部徽标是否出现、面板是否出现；
+- `JSON.parse(localStorage.getItem('tp-batch-idle-diag:last') || '{}').rev` 的返回值；
+- 复现步骤：用了哪条命令、派了几路、期望与实际的行为。
+
+涉及派发决策的改动，请在 PR 里说明对四维评分、计划闸与台账格式的影响；涉及界面的改动请附截图。

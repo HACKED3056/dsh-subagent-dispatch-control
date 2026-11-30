@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "deepModel": "Deep-thinking model",
+    "notSet": "Not set",
+    "title": "Subagent route badge",
+    "description": "Switch which model a delegated subagent uses, right from the session header, without changing the main session model. Use it when you delegate via subagent or Team and want a cheaper model for one task and a stronger one for the next; skip it if you never delegate or never override the inherited route. Shows at a glance whether the selection is on this session's allowlist. Keywords: subagent model, delegation route, model switching, allowlist, inherit parent, reasoning effort, Team. The selection is applied to the actual delegation call by this package's host half (lib/badge-policy.mjs); no companion plugin needed. Turning it off removes the header dropdown and stops syncing the selection to the Host; existing selections stay in browser storage.",
+    "detail": "docs/badge/DETAIL.md"
+  }
+}

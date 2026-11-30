@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Subagent route badge">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="18" width="56" height="28" rx="14" fill="url(#g)"/>
+  <circle cx="18" cy="32" r="5" fill="#ffffff"/>
+  <rect x="29" y="28" width="22" height="3.5" rx="1.75" fill="#ffffff" opacity="0.95"/>
+  <rect x="29" y="34.5" width="14" height="3" rx="1.5" fill="#ffffff" opacity="0.65"/>
+</svg>
