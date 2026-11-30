@@ -53,33 +53,5 @@
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
-  },
-  "scripts": {
-    "test": "node test/test.mjs",
-    "test:client": "node test/test-client.mjs",
-    "test:integration": "node test/test-integration.mjs",
-    "test:functional": "node test/test-functional.mjs",
-    "test:contract": "node test/test-contract.mjs",
-    "test:late-service": "node test/test-late-service.mjs",
-    "test:notice-cap": "node test/test-notice-cap.mjs",
-    "test:agent-error": "node test/test-agent-error.mjs",
-    "test:badge-sync": "node test/test-badge-sync.mjs",
-    "test:badge-client": "node test/test-badge-client.mjs",
-    "test:badge-integration": "node test/test-badge-integration.mjs",
-    "test:concurrency-count": "node test/test-concurrency-count.mjs",
-    "test:plan-gate": "node test/test-plan-gate.mjs",
-    "test:resume": "node test/test-resume.mjs",
-    "test:tier-card": "node test/test-tier-card.mjs",
-    "test:tier-command": "node test/test-tier-command.mjs",
-    "test:tier-config": "node test/test-tier-config.mjs",
-    "test:tier-inject": "node test/test-tier-inject.mjs",
-    "test:tier-ledger": "node test/test-tier-ledger.mjs",
-    "test:tier-policy": "node test/test-tier-policy.mjs",
-    "test:dispatch": "node test/test-command-dispatch.mjs",
-    "test:mutation": "node test/test-mutation.mjs",
-    "test:effects": "node scripts/effect-probe.mjs",
-    "test:fast": "node test/test.mjs && node test/test-client.mjs && node test/test-badge-client.mjs && node test/test-badge-integration.mjs && node test/test-integration.mjs && node test/test-functional.mjs && node test/test-contract.mjs && node test/test-late-service.mjs && node test/test-notice-cap.mjs && node test/test-agent-error.mjs && node test/test-badge-sync.mjs && node test/test-concurrency-count.mjs && node test/test-plan-gate.mjs && node test/test-resume.mjs && node test/test-tier-card.mjs && node test/test-tier-command.mjs && node test/test-tier-config.mjs && node test/test-tier-inject.mjs && node test/test-tier-ledger.mjs && node test/test-tier-policy.mjs && node test/test-command-dispatch.mjs && node scripts/effect-probe.mjs",
-    "test:all": "npm run test:fast && npm run test:mutation",
-    "test:counts": "node scripts/test-counts.mjs"
   }
 }
