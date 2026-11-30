@@ -1,6 +1,5 @@
-<p align="center">
-  <img src="docs/images/header.png" alt="dsh-subagent-dispatch-control：会话头部徽标与进度面板" width="900">
-</p>
+# dsh-subagent-dispatch-control
+
 
 <p align="center">
   <img alt="npm" src="https://img.shields.io/npm/v/dsh-subagent-dispatch-control?style=flat-square">
@@ -10,7 +9,9 @@
   <img alt="platform" src="https://img.shields.io/badge/platform-web-0b7285?style=flat-square">
 </p>
 
-# dsh-subagent-dispatch-control
+<p align="center">
+  <img src="docs/images/header.png" alt="dsh-subagent-dispatch-control：会话头部徽标与进度面板" width="900">
+</p>
 
 dsh-subagent-dispatch-control 是 DSH 子代理派发的决策与控制平面，单个插件包交付，低改动面、低侵入性，不替换官方任何能力。决策层回答「派不派、派几路、用谁、怎么拆」，控制层保证「不越界、可观测、可终止、可追溯」。它不新增子代理运行时，也不改写官方数据，只把官方预留的会话头部槽位与宿主投影接到一层可配置、可审计的控制面上。
 
