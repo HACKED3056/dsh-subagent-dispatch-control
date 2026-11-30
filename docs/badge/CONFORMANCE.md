@@ -232,10 +232,10 @@ const z = typeof zImport === 'function' && typeof zImport.object === 'function'
 
 ```sh
 # 单元测试（纯函数逻辑）
-cd ~/.dsh/plugins/dsh-subagent-dispatch-control && node test.mjs
+cd ~/.dsh/plugins/dsh-subagent-dispatch-control && node test/test.mjs
 
 # 集成测试（含投影契约、client inject 扫描）
-cd ~/.dsh/plugins/dsh-subagent-dispatch-control && node test-integration.mjs
+cd ~/.dsh/plugins/dsh-subagent-dispatch-control && node test/test-integration.mjs
 
 # 官方 ENTRY 检查
 npx -y dsh-standards@1.6.12 check <plugin-dir> \

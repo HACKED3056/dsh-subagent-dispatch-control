@@ -52,7 +52,7 @@ reason = "no --flow-evidence file; run dsh-flow-collect.mjs and re-run the audit
 
 ## 2. F1–F18 → J 映射（逐条）
 
-断言数取自 `node test-functional.mjs` 的实际运行输出（2026-11-19 第四轮，18 通过 / 0 失败 / 合计 164 条断言），不是静态估算。定义行号指向 `test-functional.mjs`。
+断言数取自 `node test/test-functional.mjs` 的实际运行输出（2026-11-19 第四轮，18 通过 / 0 失败 / 合计 164 条断言），不是静态估算。定义行号指向 `test-functional.mjs`。
 
 | F | 测试函数（定义行） | 断言数 | 主映射 J | 也支撑 | 关键覆盖点 |
 |---|---|---|---:|---|---|
@@ -105,7 +105,7 @@ reason = "no --flow-evidence file; run dsh-flow-collect.mjs and re-run the audit
 
 ### 可以声明
 
-1. 在本机环境（Node `v24.21.0` / `win32 x64`），`node test-functional.mjs` 退出码 0：**21 条旅程 / 0 失败**（2026-11-28 实跑；2026-11-19 历史快照为 18 通过 / 164 条断言）。
+1. 在本机环境（Node `v24.21.0` / `win32 x64`），`node test/test-functional.mjs` 退出码 0：**21 条旅程 / 0 失败**（2026-11-28 实跑；2026-11-19 历史快照为 18 通过 / 164 条断言）。
 2. 这是 **fixture 级自动化覆盖**：`test-functional.mjs` 用 `Proxy` 复刻 Cordis ctx（`test-functional.mjs:37-233`），并以 `tools/execute` → `tools/post-execute` → `tools/result` 的 waterfall 语义调用工具；它验证的是插件代码在近似 Cordis 语义下的功能行为。
 3. 自动化覆盖的 J：**J1、J3、J4、J6、J7 有组件级 fixture 证据**；J2、J5、J8 没有自动化证据（J5/J8 按规范为 static/na）。
 4. 未覆盖的 J（真实宿主）：J1、J2、J3、J4、J6、J7 的安装/启用/配置/首次成功/升级/卸载/可观测性均 **not-run**；J5 static only；J8 `na`。
@@ -128,7 +128,7 @@ reason = "no --flow-evidence file; run dsh-flow-collect.mjs and re-run the audit
 
 ```sh
 cd ~/.dsh/plugins/dsh-team-preflight
-node test-functional.mjs
+node test/test-functional.mjs
 ```
 
 2026-11-19 实际输出（环境：Node v24.21.0 / win32 x64）：
@@ -180,10 +180,10 @@ npx -y -p dsh-standards@1.6.12 dsh-levels . --format json
 
 | 套件 | 命令 | 实跑结果（2026-11-28，`scripts/test-counts.mjs`） |
 |---|---|---|
-| `test.mjs` | `node test.mjs` | **1752 通过 / 0 失败** |
-| `test-integration.mjs` | `BADGE_DIR=... node test-integration.mjs` | **388 通过 / 0 失败**（§8 改为临时 fixture；§15.11 允许子进程时正常跑） |
-| `test-functional.mjs` | `node test-functional.mjs` | **21 条旅程 / 0 失败** |
-| `test-mutation.mjs` | `BADGE_DIR=... node test-mutation.mjs` | **36/36 全抓**（每个变异/还原子进程独立 mkdtemp HOME；退出码 0） |
+| `test.mjs` | `node test/test.mjs` | **1752 通过 / 0 失败** |
+| `test-integration.mjs` | `BADGE_DIR=... node test/test-integration.mjs` | **388 通过 / 0 失败**（§8 改为临时 fixture；§15.11 允许子进程时正常跑） |
+| `test-functional.mjs` | `node test/test-functional.mjs` | **21 条旅程 / 0 失败** |
+| `test-mutation.mjs` | `BADGE_DIR=... node test/test-mutation.mjs` | **36/36 全抓**（每个变异/还原子进程独立 mkdtemp HOME；退出码 0） |
 
 > **本文件基线会随版本漂移，引用前以实跑为准。** 文中涉及实现代码的定位（`lib/services.mjs` 的 `UI_SELECTION_NS` / `ctx.get?.('settings')` 等）请以**符号名**为准，行号仅为 1.1.0 快照。
 

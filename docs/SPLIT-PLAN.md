@@ -10,7 +10,7 @@
 2. 推荐结构：`lib/index.js`（装配）+ `route / projection / inject / notice / services / tools / report / messages` + `concurrency/{index,keywords,score,decide}`。其中 `messages.mjs` **保持顶层、不并入 `concurrency/`**（理由见 §2.3 偏差 4）。
 3. 迁移分 **7 步**（S0 基线冻结 + S1–S6）。每一步都保持三个测试套件可跑，并用「函数级源码哈希 + 行为 golden JSON + 未变文件 md5」三重证明「只搬不改」。
 4. 测试影响集中在：`test.mjs` 的 1 条 import（`concurrency.mjs` 路径）、`test-integration.mjs` 的 **§11 文件数 = 4** 与 **§14.1 文件集合精确 = 4** 两处硬断言（必须改成递归收集 + 13 个文件的精确列表），以及 `test-mutation.mjs` 的 5 条变异目标路径（M1/M2/M4/M6 + M5）+ 非递归指纹函数。
-5. 当前工作树**不是绿基线**：实测 `node test.mjs` = 325 通过 / 2 失败、`node test-integration.mjs` = 127 通过 / 2 失败（`FACT_RULES 34 条` 相关，task-14/15 正在改并发与文案、task-16 尚未适配 35 个事实码）。**拆分必须等 task-14 / task-15 / task-16 完成、基线回到全绿后再开始**（见 §3.0）。
+5. 当前工作树**不是绿基线**：实测 `node test/test.mjs` = 325 通过 / 2 失败、`node test/test-integration.mjs` = 127 通过 / 2 失败（`FACT_RULES 34 条` 相关，task-14/15 正在改并发与文案、task-16 尚未适配 35 个事实码）。**拆分必须等 task-14 / task-15 / task-16 完成、基线回到全绿后再开始**（见 §3.0）。
 
 ---
 
@@ -275,10 +275,10 @@ concurrency/score.mjs（0 依赖）
 **为什么必须先做**：当前工作树不是绿基线（实测 325/2、127/2，失败均与 `FACT_RULES 34 条` 有关，task-14/15 正在改 `concurrency.mjs` / `messages.mjs`、task-16 尚未适配）。在这些改动落定前做拆分，失败无法归因。
 
 1. 等 task-14 / task-15 / task-16 全部完成，确认：
-   - `node test.mjs` 0 失败（记录通过数 N1）
-   - `node test-integration.mjs` 0 失败（记录 N2）
-   - `node test-functional.mjs` 0 失败（记录 N3）
-   - `node test-mutation.mjs` 6/6、exit 0
+   - `node test/test.mjs` 0 失败（记录通过数 N1）
+   - `node test/test-integration.mjs` 0 失败（记录 N2）
+   - `node test/test-functional.mjs` 0 失败（记录 N3）
+   - `node test/test-mutation.mjs` 6/6、exit 0
 2. 建立基线快照目录 `docs/split-baseline/`（**不放进 lib，不影响任何文件集合断言**）：
    - 复制 `lib/index.js`、`lib/concurrency.mjs`、`lib/messages.mjs`、`lib/report.mjs`
    - `md5sum` 四个文件写入 `docs/split-baseline/MD5SUMS`
@@ -293,14 +293,14 @@ concurrency/score.mjs（0 依赖）
 
 ### 3.1 分步迁移（S1–S6）
 
-> 每一步结束时都必须：三个测试套件 0 失败 + `node scripts/split-golden.mjs --check` 通过（行为 JSON 与基线逐字相等、未变文件 md5 不变、已搬函数源码哈希相等）。标了「跑 mutation」的步骤额外跑 `node test-mutation.mjs`。
+> 每一步结束时都必须：三个测试套件 0 失败 + `node scripts/split-golden.mjs --check` 通过（行为 JSON 与基线逐字相等、未变文件 md5 不变、已搬函数源码哈希相等）。标了「跑 mutation」的步骤额外跑 `node test/test-mutation.mjs`。
 
 #### S1：拆 `lib/concurrency.mjs` → `lib/concurrency/{keywords,score,decide,index}.mjs`
 
 - **搬什么**：按 §1.5 表格整块搬。`KEYWORDS`/`SCALE_PATTERNS`/`ASCII_WORD`/`regexCache`/`containsWord`/`countHits` → `keywords.mjs`；`estimateScale` → `score.mjs`；`MAX_CONCURRENCY`/`MIN_DELEGATION_SUBTASKS`/`decide` → `decide.mjs`；`scoreTask`（含内嵌 `levelOf`）→ `index.mjs`，并从 `./keywords.mjs`、`./score.mjs`、`./decide.mjs` import。
 - **删除**：`lib/concurrency.mjs`（不保留 shim，避免文件集合出现额外文件；test.mjs 同一步改 import）。
 - **测试改动**：test.mjs:7 → `'./lib/concurrency/index.mjs'`；test-integration:1103 → `loadModule('lib/concurrency/index.mjs')`；test-integration §11 的 `concurrency.mjs 纯函数` 检查改为对 `concurrency/` 下 4 个文件循环；test-integration §14.2 的 `codeOf('concurrency.mjs')` 与 §15.3–§15.6 的 `concurrencySrc` 改读 `lib/concurrency/decide.mjs`；test-mutation 的 M1/M2/M4/M6 `file` → `lib/concurrency/decide.mjs`。
-- **跑**：`node test.mjs`、`node test-integration.mjs`、`node test-functional.mjs`、`node scripts/split-golden.mjs --check`、**`node test-mutation.mjs`**（变异目标全变，必须此时跑）。
+- **跑**：`node test/test.mjs`、`node test/test-integration.mjs`、`node test/test-functional.mjs`、`node scripts/split-golden.mjs --check`、**`node test/test-mutation.mjs`**（变异目标全变，必须此时跑）。
 - **验收**：`scoreTask` 24 条语料 verdict 与 golden 逐值相等；`decide.mjs` 中 `MAX_CONCURRENCY -` 仍只出现 1 次。
 
 #### S2：从 index.js 抽 `route.mjs` + `services.mjs`
@@ -369,7 +369,7 @@ concurrency/score.mjs（0 依赖）
 | S5 | 增 `tools.mjs` | ~154 | 3 套件 + golden | **跑** |
 | S6 | `services.mjs` 增 `installConcurrencyPrompt`；index 定稿 | ~90–120 | 3 套件 + golden + mutation | **6/6** |
 
-> 每步「3 套件」= `node test.mjs && node test-integration.mjs && node test-functional.mjs`，必须 **0 失败**且通过数与 S0 记录一致（允许因测试文件自身的临时更新而增加断言数，必须记录原因）。
+> 每步「3 套件」= `node test/test.mjs && node test/test-integration.mjs && node test/test-functional.mjs`，必须 **0 失败**且通过数与 S0 记录一致（允许因测试文件自身的临时更新而增加断言数，必须记录原因）。
 
 ---
 
@@ -560,8 +560,8 @@ S0（0.5 天）→ S1（1 天）→ S2（0.5 天）→ S3（1 天）→ S4（1 �
 
 - [ ] `lib/` 恰好 13 个源文件，与 §2.4/§4.2 的 `LIB_SOURCES` 逐项相等（含子目录）。
 - [ ] `lib/index.js` 只含 `name` / `inject` / `apply`，apply 只有 6 个装配调用；无任何业务函数定义。
-- [ ] `node test.mjs` / `node test-integration.mjs` / `node test-functional.mjs` 全部 0 失败，通过数不低于 S0。
-- [ ] `node test-mutation.mjs` 6/6 全抓、exit 0。
+- [ ] `node test/test.mjs` / `node test/test-integration.mjs` / `node test/test-functional.mjs` 全部 0 失败，通过数不低于 S0。
+- [ ] `node test/test-mutation.mjs` 6/6 全抓、exit 0。
 - [ ] `node scripts/split-golden.mjs --check`：行为 golden 逐字节相等；未变文件 md5 与 S0 相同；§1.2 的 39 个符号全部核对——38 个整块哈希相等，`apply` 与 4 个从 apply 切出的壳按块级哈希相等。
 - [ ] `lib/index.js` 导出面包含 `name`、`inject`、`apply`、`resolveEffectiveRoute`（向后兼容 `test.mjs`）。
 - [ ] README 的 `lib/concurrency.mjs` 与「文件数 = 4」两处引用已更新；`docs/FACTS-CONTRACT.md` 路径引用不变。
@@ -596,9 +596,9 @@ lib/index.js        1529 lines  CRLF
 lib/concurrency.mjs  594 lines  LF
 lib/messages.mjs     456 lines  LF
 lib/report.mjs       150 lines  LF
-node test.mjs             325 通过 / 2 失败   ← 非绿（FACT_RULES 34 条相关，task-14/15/16 进行中）
-node test-integration.mjs 127 通过 / 2 失败   ← 同上
-node test-functional.mjs   15 通过 / 0 失败
+node test/test.mjs             325 通过 / 2 失败   ← 非绿（FACT_RULES 34 条相关，task-14/15/16 进行中）
+node test/test-integration.mjs 127 通过 / 2 失败   ← 同上
+node test/test-functional.mjs   15 通过 / 0 失败
 ```
 
 > 该快照只用于说明「为什么 S0 必须先等基线恢复」；实际拆分前必须以 task-14/15/16 完成后的复测结果为准。

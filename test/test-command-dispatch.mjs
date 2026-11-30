@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * /dispatch 会话命令自测（v2.0.1，零依赖，不启动 DSH、不写真实 ~/.dsh）。
+ * /dispatch 会话命令自测（v1.0.0，零依赖，不启动 DSH、不写真实 ~/.dsh）。
  *
  * 覆盖：
  *   §1 注册契约：dispatch 主名 + parallel/team/cc 三个别名，4 条定义共用同一 handler；
@@ -13,7 +13,7 @@
  *      → kind:error 且不抛错；安装阶段 commands 缺失不注册、不崩。
  *   §5 授权纪律：执行 /dispatch 后并发闸仍未确认（不写并发确认），且源码无该调用 / 无 ctx.effect。
  *
- * 运行：node test-command-dispatch.mjs
+ * 运行：node test/test-command-dispatch.mjs
  * 输出：=== 结果: N 通过, M 失败 ===；失败时退出码 1。
  */
 
@@ -23,7 +23,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
+// 【变更 2026-11-30 仓库整理】测试脚本已集中到 test/：HERE 取插件根（上一级），相对路径基准不变。
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // 测试隔离：DSH_TP_HOME / DSH_SUBROUTE_HOME 都重定向到临时目录（绝不读写真实 ~/.dsh，
 // 也保证 readConcurrencyPreference 读不到开发者机器的偏好）。
 const TEST_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-dispatch-cmd-'))
@@ -33,10 +34,10 @@ process.on('exit', () => {
   try { fs.rmSync(TEST_HOME, { recursive: true, force: true }) } catch { /* 清理失败无害 */ }
 })
 
-const dispatch = await import('./lib/dispatch-command.mjs')
-const gate = await import('./lib/gate.mjs')
-const { scoreTask, planVerdictOf } = await import('./lib/concurrency.mjs')
-const { apply } = await import('./lib/index.js')
+const dispatch = await import('../lib/dispatch-command.mjs')
+const gate = await import('../lib/gate.mjs')
+const { scoreTask, planVerdictOf } = await import('../lib/concurrency.mjs')
+const { apply } = await import('../lib/index.js')
 
 let pass = 0
 let fail = 0

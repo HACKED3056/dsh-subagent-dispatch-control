@@ -6,7 +6,7 @@
  * 而不是真实实现。测试全绿本身不构成证据 —— 必须证明测试**会红**。
  *
  * 工作方式（零依赖）：
- *   1. 把下面 `COPY_FILES` / `COPY_DIRS` 列出的全部测试资产（全部 test*.mjs、test-harness.mjs、
+ *   1. 把下面 `COPY_FILES` / `COPY_DIRS` 列出的全部测试资产（test/ 下全部 test*.mjs、test-harness.mjs、
  *      lib/、docs/、client.js、package.json、README.md、cordis.patch.yml）复制到系统临时目录；
  *      清单由常量生成，不在这里手写（旧注释手写「两个套件」且漏列复制项 → W7-013）；
  *   2. 对临时副本施加**一个**变异（纯字符串替换）；
@@ -24,7 +24,7 @@
  *   - **基线必须先全绿**：变异前先跑一遍未变异副本，基线不绿说明环境坏了
  *     （比如找不到 route-badge 插件），此时任何「红」都不能算抓到，直接中止。
  *
- * 运行：node test-mutation.mjs [--keep]
+ * 运行：node test/test-mutation.mjs [--keep]
  *   --keep  保留临时目录（排查用）；默认跑完即删。
  * 退出码：全部抓到 → 0；有漏网或未生效 → 1；环境/还原/污染问题 → 2。
  */
@@ -36,8 +36,9 @@ import crypto from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-/** 插件根目录：本脚本所在目录（任意 cwd 下都可运行）。 */
-const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
+/** 插件根目录：本脚本所在 test/ 的上一级（任意 cwd 下都可运行）。 */
+// 【变更 2026-11-30 仓库整理】测试脚本集中到 test/，插件根 = 上一级。
+const PLUGIN_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 /** 需要复制到临时目录的顶层条目（只读，不修改原文件）。 */
 // README.md 与 docs/ 也必须复制：集成测试 §14.11 会读 README 的输出示例并与真实
@@ -50,9 +51,11 @@ const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
 // W7-003：复制清单从「手写 8 项」改为「递归枚举 + 常量生成」——新增 test-plan-gate /
 // test-resume / 6 个 tier-* / test-contract / test-harness 等自动纳入，不会再漏。
 // 排除 test-mutation 自身（避免副本里递归复制；变异脚本不需要出现在临时目录）。
-const TEST_FILES = fs.readdirSync(PLUGIN_DIR)
+// 【变更 2026-11-30 仓库整理】测试脚本全部在 test/ 下，复制清单以 test/ 为枚举根（相对插件根加 'test/' 前缀）。
+const TEST_FILES = fs.readdirSync(path.join(PLUGIN_DIR, 'test'))
   .filter((name) => /^test.*\.mjs$/.test(name) && name !== 'test-mutation.mjs')
   .sort()
+  .map((name) => 'test/' + name)
 // 【变更 2026-11-29 63-合并 M3】新增 icon.svg / LICENSE：迁入的 test-badge-integration.mjs
 // 会核对 package.json 的 exports 目标与 files 条目（icon.svg、LICENSE、locale/*.json）是否都存在；
 // 临时副本缺它们会让基线假红（看起来像实现坏了，实际只是副本不全）。
@@ -60,7 +63,7 @@ const TEST_FILES = fs.readdirSync(PLUGIN_DIR)
 // 递归复制），但迁入的 test-badge-integration.mjs 会核对「package.json 每个 script 的 node 命令」
 // 与「docs 里出现的 node test*.mjs 命令」指向的文件是否存在 —— docs/ 与 test:mutation 都提到
 // test-mutation.mjs，副本缺它会让基线假红。只复制文件、不在副本里运行变异。
-const COPY_FILES = [...TEST_FILES, 'test-mutation.mjs', 'package.json', 'README.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'LICENSE']
+const COPY_FILES = [...TEST_FILES, 'test/test-mutation.mjs', 'package.json', 'README.md', 'client.js', 'cordis.patch.yml', 'icon.svg', 'LICENSE']
 // test/ 是 W7-006 拆出来的分片目录（test/support.mjs + test/test-main-*.mjs）；
 // 不复制 → 临时副本里 test.mjs 一 import 就崩，基线假红。
 // 【变更 2026-11-29 63-合并 M1】新增 vendor：lib/badge-policy.mjs 静态 import
@@ -76,27 +79,27 @@ const COPY_DIRS = ['lib', 'docs', 'test', 'vendor', 'locale', 'scripts']
  * 【变更 2026-11-29 63-合并 M3】加入徽标两套件（原 01 迁移）：test-badge-client / test-badge-integration。
  */
 const SUITES = [
-  'test.mjs',
-  'test-client.mjs',
-  'test-badge-client.mjs',
-  'test-badge-integration.mjs',
-  'test-integration.mjs',
-  'test-functional.mjs',
-  'test-contract.mjs',
-  'test-late-service.mjs',
-  'test-notice-cap.mjs',
-  'test-agent-error.mjs',
-  'test-badge-sync.mjs',
-  'test-concurrency-count.mjs',
-  'test-plan-gate.mjs',
-  'test-resume.mjs',
-  'test-tier-card.mjs',
-  'test-tier-command.mjs',
-  'test-tier-config.mjs',
-  'test-tier-inject.mjs',
-  'test-tier-ledger.mjs',
-  'test-tier-policy.mjs',
-  'test-command-dispatch.mjs',
+  'test/test.mjs',
+  'test/test-client.mjs',
+  'test/test-badge-client.mjs',
+  'test/test-badge-integration.mjs',
+  'test/test-integration.mjs',
+  'test/test-functional.mjs',
+  'test/test-contract.mjs',
+  'test/test-late-service.mjs',
+  'test/test-notice-cap.mjs',
+  'test/test-agent-error.mjs',
+  'test/test-badge-sync.mjs',
+  'test/test-concurrency-count.mjs',
+  'test/test-plan-gate.mjs',
+  'test/test-resume.mjs',
+  'test/test-tier-card.mjs',
+  'test/test-tier-command.mjs',
+  'test/test-tier-config.mjs',
+  'test/test-tier-inject.mjs',
+  'test/test-tier-ledger.mjs',
+  'test/test-tier-policy.mjs',
+  'test/test-command-dispatch.mjs',
 ]
 
 /** 单个套件的超时（实测 test.mjs ≈9s、其余 ≤2s；120s 给足余量防卡死）。 */
@@ -146,8 +149,9 @@ function listFilesDeep(dir, prefix = '') {
 const WATCHED = [
   ...listSourceFiles(path.join(PLUGIN_DIR, 'lib'), 'lib'),
   // W7-006：test/ 分片也是被测源码（test.mjs 的聚合体），必须纳入污染指纹。
+  // 【变更 2026-11-30 仓库整理】测试脚本全部在 test/：上一行递归枚举已覆盖全部 test*.mjs（含 test-harness），
+  // 原先「插件根顶层 test*.mjs」的枚举已无对象，删除以免留下空集死代码。
   ...listSourceFiles(path.join(PLUGIN_DIR, 'test'), 'test'),
-  ...fs.readdirSync(PLUGIN_DIR).filter((name) => /^test.*\.mjs$/.test(name)).sort(),
   'client.js',
   'package.json',
   'README.md',
@@ -644,6 +648,7 @@ function copyEntry(source, target) {
     }
     return
   }
+  fs.mkdirSync(path.dirname(target), { recursive: true })
   fs.copyFileSync(source, target)
 }
 
@@ -966,8 +971,8 @@ function main() {
     //   - 只有 test.mjs 红、集成绿 → 大概率是有人在并行加/改单元断言（中间状态），
     //     此时单元断言本身可能就是错的，等对方收尾后重跑。
     //   - 集成也红 → lib/ 实现可能被改坏，或插件目录正被写入，先查实现。
-    const unit = baseline.get('test.mjs')
-    const integration = baseline.get('test-integration.mjs')
+    const unit = baseline.get('test/test.mjs')
+    const integration = baseline.get('test/test-integration.mjs')
     console.error('')
     if (unit !== undefined && integration !== undefined) {
       if (!unit.ok && integration.ok) {

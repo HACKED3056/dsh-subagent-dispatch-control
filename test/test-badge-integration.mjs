@@ -18,7 +18,7 @@
  *   7. package.json / cordis.patch.yml 与代码的一致性
  *   8. 不修改主模型 / Host 不读官方白名单
  *
- * 运行：node test-badge-integration.mjs（包根目录）
+ * 运行：node test/test-badge-integration.mjs（包根目录）
  * 退出码 0 = 全部通过。
  */
 import assert from 'node:assert/strict'
@@ -27,7 +27,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const PLUGIN_DIR = HERE
+// 【变更 2026-11-30 仓库整理】测试脚本已集中到 test/：PLUGIN_DIR 取插件根（上一级）。
+const PLUGIN_DIR = path.resolve(HERE, '..')
 // 【变更 2026-11-29 63-合并 M3】合并包的 Host 半边在 lib/ 下：
 //   lib/badge-policy.mjs —— 原 01 index.js 整体迁入（Config / installBadgePolicy / assertWireShape）
 //   lib/index.js         —— 单包入口（name = subagent-route-badge；apply 内调用 installBadgePolicy）
@@ -811,7 +812,7 @@ ok('每个 script 里的 node 命令都指向真实存在的文件（命令可�
   assert.deepEqual(offenders, [])
 })
 
-// W7-017：文档里的测试命令必须可执行（此前 PROJECTIONS.md 写 node test.mjs，
+// W7-017：文档里的测试命令必须可执行（此前 PROJECTIONS.md 写 node test/test.mjs，
 // 但 01 只有 test-client.mjs / test-integration.mjs，照做必然失败）。
 // 【变更 2026-11-29 63-合并 M3】01 的 docs 已移入 docs/badge/：递归扫描 docs/（含子目录），
 // 并跳过说明另一侧插件/旧 01 目录（02-team-preflight / 01-route-badge）的行。

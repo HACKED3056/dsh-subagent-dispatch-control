@@ -16,7 +16,7 @@
  * 不碰 tools/gate；tier-state 是纯内存模块，各用例前后 __resetTierState 隔离，
  * C 组按序执行（共享同一份模块级状态，不能并发跑）。
  *
- * 运行：cd 02-team-preflight && node test-tier-inject.mjs
+ * 运行：cd 02-team-preflight && node test/test-tier-inject.mjs
  */
 
 import assert from 'node:assert/strict'
@@ -25,10 +25,10 @@ import {
   readConfirmedTier,
   clearConfirmedTier,
   __resetTierState,
-} from './lib/tier-state.mjs'
-import { resolveEffectiveRoute, hasExplicitRouteArgs } from './lib/route.mjs'
-import { installPolicyProjection } from './lib/projection.mjs'
-import { installAutoRouteInjection, injectedExecutions } from './lib/inject.mjs'
+} from '../lib/tier-state.mjs'
+import { resolveEffectiveRoute, hasExplicitRouteArgs } from '../lib/route.mjs'
+import { installPolicyProjection } from '../lib/projection.mjs'
+import { installAutoRouteInjection, injectedExecutions } from '../lib/inject.mjs'
 
 let passed = 0
 const failures = []

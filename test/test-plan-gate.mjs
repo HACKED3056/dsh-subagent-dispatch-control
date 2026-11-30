@@ -31,25 +31,25 @@
  *        （brief0.derivation / basisBrief，有则拼上）+ 结尾固定句；整段 oneLine 化，
  *        最多 2000 码点（超长截断、不加省略号）。
  *
- * 运行：node test-plan-gate.mjs
+ * 运行：node test/test-plan-gate.mjs
  */
 
 import { isDeepStrictEqual, inspect } from 'node:util'
 import {
   notePlanIntent, readPlanIntent, readPlanApproval, consumePlanApproval,
   inferLanesFromPlan, installPlanGate, __resetPlanGate,
-} from './lib/plan-gate.mjs'
-import { planSeedLineOf, PLAN_SEED_MAX_CHARS } from './lib/tools.mjs'
+} from '../lib/plan-gate.mjs'
+import { planSeedLineOf, PLAN_SEED_MAX_CHARS } from '../lib/tools.mjs'
 import {
   markConcurrencyConfirmed, resetConcurrencyConfirmation,
   isConcurrencyConfirmed, confirmedConcurrencyLimit,
-} from './lib/gate.mjs'
+} from '../lib/gate.mjs'
 // 【变更 2026-11-28 W2-F-09/W2-F-10】todo-gate 的两条 P2 修复回归用例也钉在本套件：
 // 本工位可写的测试文件只有 test-plan-gate.mjs（test.mjs 属 L6），故 §7 覆盖
 // 「失败派发回滚必须清 live 子会话表」与「同 turn 最多一次任务板 I/O」。
 import {
   installTodoGate, resetTodoGateState, liveChildIds, setTodoSeen, hasTodoThisTurn,
-} from './lib/todo-gate.mjs'
+} from '../lib/todo-gate.mjs'
 
 // W7-004：断言口径从 JSON.stringify 相等改为严格深比较（null ≠ undefined、NaN 相等、键序无关）。
 // 只改比较口径，断言内容零改写（本套件 127 条在严格口径下全绿 = 无现存 null/undefined 混同）。
@@ -269,7 +269,7 @@ console.log('§4 installPlanGate 行为表（intent 交互 / 默认 1 / 直通 /
 
 console.log('§5 【变更 2026-11-28 PTC 兜底】suggest_concurrency 的 plan-first 判定顺序')
 {
-  const { apply } = await import('./lib/index.js')
+  const { apply } = await import('../lib/index.js')
   // 直接调工具的 execute（经 apply 装配注册，与真实宿主同一条注册链）：
   // fake ctx.get 是本组的核心旋钮——'planMode' / 'commands' 的有无决定走哪条分支。
   const makeAgent = (id) => ({

@@ -7,7 +7,7 @@
  *    tierLabelOf / defaultTierPolicy / resolveTierRoute（显式命中 / 不在白名单 /
  *    关键词启发式 / 取第一条 / 单条兜底 / 无匹配 / bad-tier / no-whitelist）。
  *
- * 运行：cd 02-team-preflight && node test-tier-policy.mjs
+ * 运行：cd 02-team-preflight && node test/test-tier-policy.mjs
  */
 
 import assert from 'node:assert/strict'
@@ -19,8 +19,8 @@ import {
   tierLabelOf,
   defaultTierPolicy,
   resolveTierRoute,
-} from './lib/tier-policy.mjs'
-import { tierLabel } from './lib/messages.mjs'
+} from '../lib/tier-policy.mjs'
+import { tierLabel } from '../lib/messages.mjs'
 
 let passed = 0
 const failures = []

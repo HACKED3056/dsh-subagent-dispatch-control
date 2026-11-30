@@ -11,7 +11,7 @@
  * （`wire: { summary: false }` 缺 viewSchema → 全部会话历史加载失败），
  * 而 90 项单元测试抓不到。
  *
- * 运行：node test-integration.mjs
+ * 运行：node test/test-integration.mjs
  */
 
 import assert from 'node:assert/strict'
@@ -128,7 +128,8 @@ import { makeGateCtx as makeGateCtxShared } from './test-harness.mjs'
 //           D:/software/dsh/bundles/dsh-subagent-route-badge/ 各自独立
 //
 // 用环境变量可以覆盖，便于审查者在任意位置复现。
-const HERE = path.dirname(fileURLToPath(import.meta.url))
+// 【变更 2026-11-30 仓库整理】测试脚本已集中到 test/：HERE 取插件根（上一级），相对路径基准不变。
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 function resolvePluginDir(envVar, relativeCandidate, machineFallback, what) {
   const chain = [process.env[envVar]]
@@ -950,7 +951,7 @@ console.log('\n=== 11. preflight 的 Host 半也必须遵守同一条 inject 规
   // 【变更 2026-11-29 62-结构重构 P1：新增 gate-state.mjs / ledger.mjs / interrupt.mjs / lifecycle.mjs / run-registry.mjs】21 → 26
   // 【变更 2026-11-29 62-结构重构 P2：新增 facts-store.mjs（W4-27 基础设施层）】26 → 27
   // 【变更 2026-11-29 63-合并 M1：新增 badge-policy.mjs（01 Host 半边整体迁入）】27 → 28
-  // 【变更 2026-11-30 v2.0.1：新增 dispatch-command.mjs（/dispatch 会话命令）】28 → 29
+  // 【变更 2026-11-30 v1.0.0：新增 dispatch-command.mjs（/dispatch 会话命令）】28 → 29
   check(`lib/ 下有 ${libFiles.length} 个源文件被扫描`, () => assert.equal(libFiles.length, 29))
 
   const libViolations = []
@@ -1166,8 +1167,8 @@ console.log('\n=== 14. 阶段 2 结构护栏：决策层只出 facts，渲染层
   // 【变更 2026-11-27 plan-first】20 → 21：新增 plan-gate.mjs（plan-first 并发闸，排序在 messages.mjs 后、projection.mjs 前）。
   // 【变更 2026-11-29 62-结构重构 P2：新增 facts-store.mjs（W4-27 基础设施层）】26 → 27
   // 【变更 2026-11-29 63-合并 M1：新增 badge-policy.mjs（01 Host 半边整体迁入）】27 → 28
-  // 【变更 2026-11-30 v2.0.1：新增 dispatch-command.mjs（/dispatch 会话命令）】28 → 29
-  check('lib/ 源文件集合精确等于 29 个（新文件漏建 / 旧文件没删干净都会红）【变更 2026-11-29 62-结构重构 P1/P2 + 63-合并 M1 + v2.0.1】', () => {
+  // 【变更 2026-11-30 v1.0.0：新增 dispatch-command.mjs（/dispatch 会话命令）】28 → 29
+  check('lib/ 源文件集合精确等于 29 个（新文件漏建 / 旧文件没删干净都会红）【变更 2026-11-29 62-结构重构 P1/P2 + 63-合并 M1 + v1.0.0】', () => {
     const files = fs.readdirSync(LIB_DIR)
       .filter((f) => f.endsWith('.js') || f.endsWith('.mjs'))
       .sort()
@@ -1603,7 +1604,10 @@ console.log('\n=== 14. 阶段 2 结构护栏：决策层只出 facts，渲染层
   // 所以这里把示例块钉死：渲染层文案一改，本断言立刻红，逼着同步文档。
   check('README 的 suggest_concurrency 输出示例与真实输出逐字一致', () => {
     requireReports()
-    const readme = fs.readFileSync(path.join(PREFLIGHT_DIR, 'README.md'), 'utf8')
+    // 【变更 2026-11-30 仓库整理】合并包（63-合并 M3）把「插件长文档」迁到 docs/PACKAGE-README.md，
+    // 根 README.md 改为 GitHub 简介页 —— 本节的逐字示例钉的是**文档本体**，故优先读 PACKAGE-README。
+    const docReadmePath = path.join(PREFLIGHT_DIR, 'docs', 'PACKAGE-README.md')
+    const readme = fs.readFileSync(fs.existsSync(docReadmePath) ? docReadmePath : path.join(PREFLIGHT_DIR, 'README.md'), 'utf8')
     // 用「### 3.」定位后校验章节名含 suggest_concurrency ——
     // 避免标题措辞（如「只读工具」→「工具」）微调就把断言打红。
     const sectionStart = readme.indexOf('### 3. ')
@@ -1729,7 +1733,9 @@ console.log('\n=== 15. 阶段 3 回归护栏：P1-2 / P1-6 / 文档一致性 ===
   // 钉在源码层。这些断言全部是「改坏实现/文档 → 变红」的回归护栏。
   const { spawnSync } = await import('node:child_process')
   const concurrencySrc = fs.readFileSync(path.join(PREFLIGHT_DIR, 'lib/concurrency.mjs'), 'utf8')
-  const readmeSrc = fs.readFileSync(path.join(PREFLIGHT_DIR, 'README.md'), 'utf8')
+  // 【变更 2026-11-30 仓库整理】同 §15.3：关键句在文档本体 docs/PACKAGE-README.md（根 README 只是简介页）。
+  const docReadmePath15 = path.join(PREFLIGHT_DIR, 'docs', 'PACKAGE-README.md')
+  const readmeSrc = fs.readFileSync(fs.existsSync(docReadmePath15) ? docReadmePath15 : path.join(PREFLIGHT_DIR, 'README.md'), 'utf8')
   const countOf = (source, needle) => source.split(needle).length - 1
   /** 只保留代码行（去掉整行注释），防止注释里的 deepCap 让计数恒真。 */
   const codeOnlyOf = (source) => source.split(/\r?\n/).filter((line) => {
@@ -1778,7 +1784,7 @@ console.log('\n=== 15. 阶段 3 回归护栏：P1-2 / P1-6 / 文档一致性 ===
   })
 
   // ═══ 15.10 test-functional.mjs 存在且能独立跑通（子进程，0 失败）═══
-  const functionalPath = path.join(PREFLIGHT_DIR, 'test-functional.mjs')
+  const functionalPath = path.join(PREFLIGHT_DIR, 'test', 'test-functional.mjs')
   check('§15.10 test-functional.mjs 存在', () => {
     assert.ok(fs.existsSync(functionalPath), 'test-functional.mjs 未创建')
   })
@@ -1795,7 +1801,7 @@ console.log('\n=== 15. 阶段 3 回归护栏：P1-2 / P1-6 / 文档一致性 ===
   if (spawnUnavailable) {
     console.log('  ⚠ §15.11 not-run：本环境禁止 spawn 子进程（' + spawnErrorCode + '）—— 不计 pass、不算失败（not-run ≠ pass）')
   } else {
-    check('§15.11 node test-functional.mjs 独立跑通（退出码 0，0 失败）', () => {
+    check('§15.11 node test/test-functional.mjs 独立跑通（退出码 0，0 失败）', () => {
       assert.ok(fs.existsSync(functionalPath), 'test-functional.mjs 未创建，无法运行')
       const run = spawnSync(process.execPath, [functionalPath], {
         cwd: PREFLIGHT_DIR,
@@ -1996,7 +2002,7 @@ console.log('\n=== 16. 阶段 4 护栏：P1-3 覆盖版必须重新组装，不�
 // 这样新增注入点时不会再犯同一个错。
 {
   const { readFileSync, readdirSync } = await import('node:fs')
-  const libDir = new URL('./lib/', import.meta.url)
+  const libDir = new URL('../lib/', import.meta.url)
   const libFiles = readdirSync(libDir).filter((f) => f.endsWith('.mjs')).sort()
   const ENVELOPE_FACTORIES = ['makeRawSnapshotMessage', 'makeSnapshotMessage', 'completionContextOf']
   const violations = []

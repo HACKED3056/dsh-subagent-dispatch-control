@@ -29,12 +29,12 @@ const BADGE_DIR = path.resolve(PLUGIN_DIR, '..', '01-route-badge')
 
 /** 套件清单（与 package.json test:* 一致；顺序即表格顺序）。 */
 const SUITES = [
-  'test.mjs', 'test-client.mjs', 'test-badge-client.mjs', 'test-badge-integration.mjs',
-  'test-integration.mjs', 'test-functional.mjs',
-  'test-contract.mjs', 'test-late-service.mjs', 'test-notice-cap.mjs', 'test-agent-error.mjs', 'test-badge-sync.mjs',
-  'test-concurrency-count.mjs', 'test-plan-gate.mjs', 'test-resume.mjs',
-  'test-tier-card.mjs', 'test-tier-command.mjs', 'test-tier-config.mjs',
-  'test-tier-inject.mjs', 'test-tier-ledger.mjs', 'test-tier-policy.mjs', 'test-command-dispatch.mjs',
+  'test/test.mjs', 'test/test-client.mjs', 'test/test-badge-client.mjs', 'test/test-badge-integration.mjs',
+  'test/test-integration.mjs', 'test/test-functional.mjs',
+  'test/test-contract.mjs', 'test/test-late-service.mjs', 'test/test-notice-cap.mjs', 'test/test-agent-error.mjs', 'test/test-badge-sync.mjs',
+  'test/test-concurrency-count.mjs', 'test/test-plan-gate.mjs', 'test/test-resume.mjs',
+  'test/test-tier-card.mjs', 'test/test-tier-command.mjs', 'test/test-tier-config.mjs',
+  'test/test-tier-inject.mjs', 'test/test-tier-ledger.mjs', 'test/test-tier-policy.mjs', 'test/test-command-dispatch.mjs',
 ]
 
 /** 解析套件结果行（兼容项目里的三种汇总格式）。 */

@@ -19,13 +19,13 @@
  *   5. dispose 后服务再来  → 不报错、不复活注册；
  *   6. 降级态下其它功能正常（完整 apply + 两个工具都可用）。
  *
- * 运行：node test-late-service.mjs
+ * 运行：node test/test-late-service.mjs
  * 退出码：0 = 全绿；1 = 有失败。
  */
 
 import assert from 'node:assert/strict'
-import { apply } from './lib/index.js'
-import { installPolicyProjection, installProgressProjections, readAllowedModels, allowedRoutesOf } from './lib/projection.mjs'
+import { apply } from '../lib/index.js'
+import { installPolicyProjection, installProgressProjections, readAllowedModels, allowedRoutesOf } from '../lib/projection.mjs'
 
 /** 白名单策略：stateOf(session) 返回这份数组。 */
 const POLICY = [

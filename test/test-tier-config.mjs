@@ -16,7 +16,7 @@
  *   §7 会话隔离：多会话互不可见；模块级 Map 的读路径回收（过期读触发）。
  *   §8 W4-23 三份 TIER 列表一致 / W4-22 Map 容量上限与周期清扫（跨文件断言）。
  *
- * 运行：node test-tier-config.mjs
+ * 运行：node test/test-tier-config.mjs
  * 输出：=== 结果: N 通过, M 失败 ===；失败时退出码 1。
  */
 
@@ -27,7 +27,7 @@ const {
   DEFAULT_TIER_CONFIG_TTL_MS,
   setTierBinding, readTierBinding, readTierConfig, clearTierBinding, __resetTierConfig,
   TIER_NAMES, __tierConfigSessionCount,
-} = await import('./lib/tier-config.mjs')
+} = await import('../lib/tier-config.mjs')
 
 let pass = 0
 let fail = 0
@@ -51,7 +51,7 @@ const ROUTE_FLASH = { provider: 'magpie', model: 'deepseek-v4-flash' }
 console.log('§1 常量与模块形状')
 {
   check('§1.1 DEFAULT_TIER_CONFIG_TTL_MS = 2 小时', DEFAULT_TIER_CONFIG_TTL_MS, 2 * 60 * 60 * 1000)
-  const src = readFileSync(new URL('./lib/tier-config.mjs', import.meta.url), 'utf8')
+  const src = readFileSync(new URL('../lib/tier-config.mjs', import.meta.url), 'utf8')
   check('§1.2 零依赖：源码无任何 import 语句', /\bimport\b[\s\S]*from/.test(src), false)
   check('§1.3 零 I/O：源码无 fs / settings / ctx 触碰', [/readFileSync/, /writeFileSync/, /ctx\./].map((pattern) => pattern.test(src)), [false, false, false])
 }
@@ -181,8 +181,8 @@ console.log('§6 __resetTierConfig 清场 + §7 会话隔离与跨动作一致�
 
 console.log('§8 W4-23 三份 TIER 列表一致性 + W4-22 Map 边界')
 {
-  const { TIER_IDS } = await import('./lib/tier-policy.mjs')
-  const { TIER_LABELS } = await import('./lib/tier-policy.mjs')
+  const { TIER_IDS } = await import('../lib/tier-policy.mjs')
+  const { TIER_LABELS } = await import('../lib/tier-policy.mjs')
   check('§8.1 tier-config.TIER_NAMES 与 tier-policy.TIER_IDS 逐字一致（W4-23 跨文件断言）',
     [...TIER_NAMES], [...TIER_IDS])
   check('§8.2 TIER_IDS 与 TIER_LABELS 键集一致（三份列表同源）',

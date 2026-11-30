@@ -23,14 +23,14 @@
  *      clearTierBindingFields（单档 / 全部九键 / 不存在的键安全）、
  *      readTierBindings（读回 / 脏字段跳过 / 无条目 → {} / 全路降级 → undefined）。
  *
- * 运行：node test-badge-sync.mjs
+ * 运行：node test/test-badge-sync.mjs
  * 输出：=== 结果: N 通过, M 失败 ===；失败时退出码 1。
  */
 
 import assert from 'node:assert/strict'
 import { isDeepStrictEqual, inspect } from 'node:util'
 
-const badge = await import('./lib/badge-sync.mjs')
+const badge = await import('../lib/badge-sync.mjs')
 const { BADGE_NS, SESSIONS_CAP, parseSessions, mergeBadgeEntry, readBadgeSession, syncBadgeTier, clearBadgeTier } = badge
 // 【变更 2026-11-27 档位配置】档位绑定字段四件套（只动 tier* 键，不碰当前选择）。
 const { patchBadgeEntry, syncTierBinding, clearTierBindingFields, readTierBindings } = badge

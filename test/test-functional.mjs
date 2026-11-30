@@ -19,7 +19,7 @@
  *
  * 覆盖契约 §4.3 的 F1–F19 旅程（F16/F17 为 2026-11-19 P1-1/P1-2/P1-3 回归，
  * F18 为确认卡 detail 短句化回归：FIX3-CARD「依据」段 → X15 单块短语连排）。
- * 运行：node test-functional.mjs
+ * 运行：node test/test-functional.mjs
  * 输出：=== 结果: N 通过, M 失败 ===；失败时退出码 1。
  */
 import assert from 'node:assert/strict'
@@ -27,7 +27,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // ── 自定位：只依赖本文件的位置，不依赖 process.cwd() ──
-const HERE = path.dirname(fileURLToPath(import.meta.url))
+// 【变更 2026-11-30 仓库整理】测试脚本已集中到 test/：HERE 取插件根（上一级），相对路径基准不变。
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PLUGIN_ENTRY = path.join(HERE, 'lib', 'index.js')
 const { apply, name: pluginName } = await import(pathToFileURL(PLUGIN_ENTRY).href)
 const { buildReasoningBrief } = await import(pathToFileURL(path.join(HERE, 'lib', 'concurrency.mjs')).href)
@@ -1191,8 +1192,8 @@ await test('F19 X13 会话化：两个会话各自注入各自的路由（settin
 // F20（L2 负向回归）：W2-F-11 硬闸拦截也带停止提示 / W2-F-24 逃生阀只清本会话占位
 // ═══════════════════════════════════════════════════════════════
 await test('F20 W2-F-11/W2-F-24：拦截带停止提示 + 逃生阀只清本会话占位', async (t) => {
-  const gate = await import('./lib/gate.mjs')
-  const dg = await import('./lib/dispatch-gate.mjs')
+  const gate = await import('../lib/gate.mjs')
+  const dg = await import('../lib/dispatch-gate.mjs')
   const makeMini = (listTasks) => {
     const listeners = new Map()
     const ctx = {
@@ -1265,9 +1266,9 @@ await test('F20 W2-F-11/W2-F-24：拦截带停止提示 + 逃生阀只清本会�
 // F21（L2）：标签缺值不伪装 / tier effort 不丢 / 摘要按码点截断（W4-07、W3-F-19、W4-11、W3-F-15）
 // ═══════════════════════════════════════════════════════════════
 await test('F21 标签缺值不伪装 / tier effort 不丢 / 摘要码点截断', async (t) => {
-  const messages = await import('./lib/messages.mjs')
-  const route = await import('./lib/route.mjs')
-  const completion = await import('./lib/completion.mjs')
+  const messages = await import('../lib/messages.mjs')
+  const route = await import('../lib/route.mjs')
+  const completion = await import('../lib/completion.mjs')
   t.equal(messages.tierLabel(undefined), '未定档位', '缺档位显示「未定档位」而不是假装标准档（W4-07）')
   t.equal(messages.tierLabel('bogus'), '未知档位（bogus）', '未知档位如实显示原值（W4-07）')
   t.equal(messages.tierLabel('deep'), '深度档', '三档标签逐字不变')

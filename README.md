@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-2.0.1-6c5ce7?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-1.0.0-6c5ce7?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3da639?style=flat-square">
   <img alt="DSH" src="https://img.shields.io/badge/DSH-0.2.2--0_~_0.3.0-4b6fff?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-web-0b7285?style=flat-square">
@@ -91,7 +91,7 @@ DevTools Console 执行：
 JSON.parse(localStorage.getItem('tp-batch-idle-diag:last') || '{}').rev
 ```
 
-返回 `v2.0.0-merge-20261129` 说明新包已加载。徽标应在会话头部 order 11 位置出现，面板在 order 12 位置、徽标右侧。
+返回 `v1.0.0` 说明新包已加载。徽标应在会话头部 order 11 位置出现，面板在 order 12 位置、徽标右侧。
 
 ### 更新
 

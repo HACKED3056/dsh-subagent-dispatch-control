@@ -21,7 +21,7 @@
  * 布局：与 test-integration.mjs 同款解析 —— 审查包布局（02 与 01 平级）优先，
  * 也支持 BADGE_DIR / PREFLIGHT_DIR 环境变量覆盖（已安装布局）。
  *
- * 运行：node test-contract.mjs
+ * 运行：node test/test-contract.mjs
  */
 
 import assert from 'node:assert/strict'
@@ -43,7 +43,8 @@ function check(name, fn) {
   }
 }
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
+// 【变更 2026-11-30 仓库整理】测试脚本已集中到 test/：HERE 取插件根（上一级），相对路径基准不变。
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 function resolvePluginDir(envVar, relativeCandidate, machineFallback, what) {
   const chain = [process.env[envVar]]

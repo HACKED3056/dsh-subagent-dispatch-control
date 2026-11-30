@@ -155,7 +155,7 @@ export function createFreshGate(prefix) {
   let caseSeq = 0
   return async () => {
     caseSeq += 1
-    return import('./lib/gate.mjs?' + prefix + '-' + caseSeq)
+    return import('../lib/gate.mjs?' + prefix + '-' + caseSeq)
   }
 }
 

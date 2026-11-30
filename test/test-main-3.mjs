@@ -17,7 +17,7 @@ import {
   RUN_TAG, uniqueSessionId,
   FROZEN_CORPUS, FACT_KEY_WHITELIST, FACT_CODE_PATTERN, SCATTER_VALUES, DEEP_VALUES, VERDICT_PROSE_KEYS,
 } from './support.mjs'
-import { makeGateCtx as makeGateCtxShared } from '../test-harness.mjs'
+import { makeGateCtx as makeGateCtxShared } from './test-harness.mjs'
 
 /** 插件根目录 URL：搬出 test.mjs 后 import.meta.url 指向 test/，源码读取类断言必须钉回插件根。 */
 const PLUGIN_URL = new URL('../test.mjs', import.meta.url)

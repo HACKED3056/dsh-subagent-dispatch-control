@@ -18,20 +18,20 @@
  *      与 badge 并存 → tier-config 覆盖 badge；detail 显示合并后的当前深度模型；
  *      badge settings 缺失 / 命名空间不存在 / 无 deep 绑定 → 静默退回旧行为。
  *
- * 运行：node test-tier-card.mjs
+ * 运行：node test/test-tier-card.mjs
  */
 
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { apply } from './lib/index.js'
+import { apply } from '../lib/index.js'
 import {
   askUserToConfirmConcurrency, resolveNamedTierOf, MODEL_TIER_LABELS,
   PLAN_QUESTION_ID, MODEL_TIER_QUESTION_ID, registerTools,
-} from './lib/tools.mjs'
-import * as tierState from './lib/tier-state.mjs'
-import { TIER_LABELS, defaultTierPolicy as tierPolicyOf } from './lib/tier-policy.mjs'
+} from '../lib/tools.mjs'
+import * as tierState from '../lib/tier-state.mjs'
+import { TIER_LABELS, defaultTierPolicy as tierPolicyOf } from '../lib/tier-policy.mjs'
 
 // W7-014：头注释承诺的 DSH_SUBROUTE_HOME 重定向必须真实存在（旧实现全文件仅注释一处、无赋值）。
 // tools.mjs 的 globalPreferencePath() 在**调用时**读 env —— 静态 import 之后再赋值同样生效；
@@ -307,7 +307,7 @@ console.log('§7 【变更 2026-11-27 档位配置】/tier 深度绑定 → 强�
   }
   let cfg7
   try {
-    cfg7 = await import('./lib/tier-config.mjs')
+    cfg7 = await import('../lib/tier-config.mjs')
   } catch { /* 模块缺失 → §7 断言失败并如实报错；finally 清场照常 */ }
   try {
     cfg7?.__resetTierConfig?.()
@@ -379,7 +379,7 @@ console.log('§8 【变更 2026-11-27 badge 绑定并读】badge deep 绑定 →
   }
   let cfg8
   try {
-    cfg8 = await import('./lib/tier-config.mjs')
+    cfg8 = await import('../lib/tier-config.mjs')
   } catch { /* 模块缺失 → §8 断言失败并如实报错；finally 清场照常 */ }
   try {
     cfg8?.__resetTierConfig?.()
@@ -447,7 +447,7 @@ console.log('§8 【变更 2026-11-27 badge 绑定并读】badge deep 绑定 →
 
     // §8.12 端到端同源：badge 绑定经真实 /tier 命令写入徽标表 → 确认卡解析读回同一路由
     {
-      const { createTierCommandHandler } = await import('./lib/command.mjs')
+      const { createTierCommandHandler } = await import('../lib/command.mjs')
       const badgeTable = {}
       const ctxCmd = {
         get(service) {

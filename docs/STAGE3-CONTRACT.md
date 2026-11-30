@@ -185,7 +185,7 @@ P1-2 修好后这句才为真。✅ 补一句：读路径**绝不注册**，服�
 
 ### 3.7 README 自测章节
 
-✅ 增加一行 `node test-functional.mjs`。
+✅ 增加一行 `node test/test-functional.mjs`。
 ✅ 集成测试覆盖表增加「15 | 功能测试（真实 Cordis 形状的端到端旅程）」。
 
 ---
@@ -261,10 +261,10 @@ P1-2 修好后这句才为真。✅ 补一句：读路径**绝不注册**，服�
 ## 6. 验收
 
 ```
-node test.mjs              → 0 失败（条数 ≥ 275）
-node test-integration.mjs  → 0 失败（条数 ≥ 118）
-node test-functional.mjs   → 0 失败（≥ 15 条）
-node test-mutation.mjs     → 6/6 全抓，exit 0
+node test/test.mjs              → 0 失败（条数 ≥ 275）
+node test/test-integration.mjs  → 0 失败（条数 ≥ 118）
+node test/test-functional.mjs   → 0 失败（≥ 15 条）
+node test/test-mutation.mjs     → 6/6 全抓，exit 0
 ```
 
 外加 lead 独立验证：

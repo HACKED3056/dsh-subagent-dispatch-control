@@ -33,12 +33,12 @@
  * 2026-11-28 修复批（W1-F-01/02/04/05/08/09/12/25、W7-011）的断言翻转与新增
  * 负向用例见 [3]（按条容错）、[8]（目录解绑）、[10]（react-dom 降级 / storage 监听）、
  * [16]（deep 写入返回值）、[17]（本轮全部回归）。
- * 运行：node test-badge-client.mjs（包根目录）
+ * 运行：node test/test-badge-client.mjs（包根目录）
  */
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
 let pass = 0
 let fail = 0

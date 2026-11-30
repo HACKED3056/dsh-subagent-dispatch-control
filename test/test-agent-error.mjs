@@ -13,7 +13,7 @@
  *      agentRowStateOf errorAt 显示（报错）。
  *
  * 磁盘卫生：DSH_TP_HOME 重定向到 mkdtemp 临时目录，绝不写真实 ~/.dsh。
- * 运行：cd 02-team-preflight && node test-agent-error.mjs
+ * 运行：cd 02-team-preflight && node test/test-agent-error.mjs
  */
 
 import assert from 'node:assert/strict'
@@ -272,7 +272,7 @@ console.log('\n[C] 快照形状：errorAt 可选字段 + 旧格式不回归')
     JSON.stringify({ kind: 'start', agentId: 'old-1', runId: 'r-old', name: '旧代理', mode: null, createdAt: 5, sessionKey: SID }),
     JSON.stringify({ kind: 'end', agentId: 'old-1', runId: 'r-old', endedAt: 15, stopReason: 'completed', sessionKey: SID }),
   ].join('\n') + '\n', 'utf8')
-  const gateR = await import('./lib/gate.mjs?agent-error-snap-old')
+  const gateR = await import('../lib/gate.mjs?agent-error-snap-old')
   const snap = gateR.readLedgerSnapshotByKey(SID)
   const row = snap?.agents?.[0]
   check('C1 旧格式快照行：status=completed，且 **不带** errorAt 键（null 不挂键）',
@@ -287,7 +287,7 @@ console.log('\n[C] 快照形状：errorAt 可选字段 + 旧格式不回归')
   fs.writeFileSync(ledgerPathOf(SID2), [
     JSON.stringify({ kind: 'start', agentId: 'old-2', runId: 'r-old2', createdAt: 5, sessionKey: SID2 }),
   ].join('\n') + '\n', 'utf8')
-  const gateR2 = await import('./lib/gate.mjs?agent-error-snap-running')
+  const gateR2 = await import('../lib/gate.mjs?agent-error-snap-running')
   const row2 = gateR2.readLedgerSnapshotByKey(SID2)?.agents?.[0]
   check('C3 旧格式 running 快照行：status=running（不误判 error）且无 errorAt 键',
     [row2?.status, row2 !== undefined && !('errorAt' in row2)], ['running', true])
@@ -299,7 +299,7 @@ console.log('\n[C] 快照形状：errorAt 可选字段 + 旧格式不回归')
     JSON.stringify({ kind: 'start', agentId: 'err-3', runId: 'r-err', createdAt: 5, sessionKey: SID3 }),
     JSON.stringify({ kind: 'error', agentId: 'err-3', runId: 'r-err', at: 9, message: 'disk crash', sessionKey: SID3 }),
   ].join('\n') + '\n', 'utf8')
-  const gateR3 = await import('./lib/gate.mjs?agent-error-snap-err')
+  const gateR3 = await import('../lib/gate.mjs?agent-error-snap-err')
   const snap3 = gateR3.readLedgerSnapshotByKey(SID3)
   const row3 = snap3?.agents?.[0]
   check('C4 磁盘 error 行（重启后）重建 → status=error + errorAt=9 + endedAt=null',
@@ -313,7 +313,7 @@ console.log('\n[C] 快照形状：errorAt 可选字段 + 旧格式不回归')
     JSON.stringify({ kind: 'error', agentId: 'd-4', runId: 'r-d', message: 'no at', sessionKey: SID4 }),
     'not-json',
   ].join('\n') + '\n', 'utf8')
-  const gateR4 = await import('./lib/gate.mjs?agent-error-snap-dirty')
+  const gateR4 = await import('../lib/gate.mjs?agent-error-snap-dirty')
   const row4 = gateR4.readLedgerSnapshotByKey(SID4)?.agents?.[0]
   check('C5 脏 error 行（缺 at）+ 坏行 → 跳过，快照行照旧 running 无 errorAt 键',
     [row4?.status, row4 !== undefined && !('errorAt' in row4)], ['running', true])
@@ -326,7 +326,7 @@ function checkFnLike(label, fn) {
 console.log('\n[D] client 侧：ledgerStatusOf / durationOf / agentRowStateOf 的 errorAt')
 {
   // client.js 是 window.__ModuleLoader__.load 形状 —— 与 test-client.mjs 同款替身加载
-  const source = fs.readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   const createElement = (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity).filter((c) => c !== null && c !== undefined) })
   const createPortal = (node) => ({ type: '__PORTAL__', props: {}, children: [node] })
   const requireFn = (name) => {

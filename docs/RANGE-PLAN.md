@@ -340,7 +340,7 @@ deepCap 的取值：deep=high → 4，medium → 6，low/none → 8。
   - range-table.mjs —— 表 2 的 B-1/B-2/B-3/C/E 全量对照；
   - range-eff-floor.mjs —— 表 3 的效率可行下限；
   - range-candidate-c.mjs —— 方案 C 的端到端模拟（复制 lib/concurrency.mjs 到临时目录后只改区间块，不改原插件）。
-- 变异对照实测（均在 .tmp-audit/plugin-snap 的副本上跑 node test.mjs；副本基线本身有 2 条与本次无关的失败：并行任务 task-15 把事实码从 34 加到 35、test 尚未同步）：
+- 变异对照实测（均在 .tmp-audit/plugin-snap 的副本上跑 node test/test.mjs；副本基线本身有 2 条与本次无关的失败：并行任务 task-15 把事实码从 34 加到 35、test 尚未同步）：
   - 基线：325 通过 / 2 失败；
   - B-1 max=deepCap：325 / 2（新增 0）；
   - B-2 max=min(deepCap, subtasks)：325 / 2（新增 0）；

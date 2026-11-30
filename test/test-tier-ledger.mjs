@@ -20,7 +20,7 @@
  *
  * 磁盘卫生：DSH_TP_HOME 重定向到 mkdtemp 临时目录，绝不写真实 ~/.dsh。
  *
- * 运行：cd 02-team-preflight && node test-tier-ledger.mjs
+ * 运行：cd 02-team-preflight && node test/test-tier-ledger.mjs
  */
 
 import assert from 'node:assert/strict'
@@ -29,8 +29,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { register } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { TIER_LABELS } from './lib/tier-policy.mjs'
-import { tierLabel } from './lib/messages.mjs'
+import { TIER_LABELS } from '../lib/tier-policy.mjs'
+import { tierLabel } from '../lib/messages.mjs'
 import { makeGateCtx, createDiskHelpers } from './test-harness.mjs'
 
 let passed = 0
@@ -90,11 +90,11 @@ async function main() {
   await register(pathToFileURL(hooksPath).href)
 
   // 降级实例（真实模块缺失的防御路径）：其内部 './tier-state.mjs' → 空模块。
-  const gateBare = await import('./lib/gate.mjs?tier-bare')
-  const noticeBare = await import('./lib/notice.mjs?tier-bare')
+  const gateBare = await import('../lib/gate.mjs?tier-bare')
+  const noticeBare = await import('../lib/notice.mjs?tier-bare')
 
   // 真实 tier-state（与本进程后续 gate/notice 实例共享同一注册表）。
-  const tierState = await import('./lib/tier-state.mjs')
+  const tierState = await import('../lib/tier-state.mjs')
   check('[TIER-LEDGER] S1 真实 tier-state 接口四件套齐备（readConfirmedTier / recordConfirmedTier / clearConfirmedTier / __resetTierState）',
     [typeof tierState.readConfirmedTier, typeof tierState.recordConfirmedTier,
       typeof tierState.clearConfirmedTier, typeof tierState.__resetTierState],
@@ -112,8 +112,8 @@ async function main() {
   })
 
   // 主实例（无 bare 查询 → 真实 tier-state）：与 tierState 同一注册表。
-  const gate = await import('./lib/gate.mjs?tier-ledger')
-  const notice = await import('./lib/notice.mjs?tier-ledger')
+  const gate = await import('../lib/gate.mjs?tier-ledger')
+  const notice = await import('../lib/notice.mjs?tier-ledger')
 
   const savedHome = process.env.DSH_TP_HOME
   process.env.DSH_TP_HOME = home
@@ -189,7 +189,7 @@ async function main() {
         JSON.stringify({ kind: 'start', agentId: 'child-b1', runId: 'r-b1', name: '乙代理', mode: null, provider: 'magpie', createdAt: 10, sessionKey: SID, tier: 'deep', model: 'zhipu/glm-5.3' }),
         JSON.stringify({ kind: 'end', agentId: 'child-b1', runId: 'r-b1', endedAt: 20, stopReason: 'completed', sessionKey: SID }),
       ].join('\n') + '\n', 'utf8')
-      const gateR = await import('./lib/gate.mjs?tier-ledger-replay-b')
+      const gateR = await import('../lib/gate.mjs?tier-ledger-replay-b')
       const snap = gateR.readLedgerSnapshotByKey(SID)
       const row = snap?.agents?.[0]
       check('[TIER-LEDGER] B1 重放行既有形状关键字段全在（id/name/mode/createdAt/endedAt/status）',
@@ -210,7 +210,7 @@ async function main() {
         '{"kind":"start","agentId":"torn',
         JSON.stringify({ kind: 'end', agentId: 'child-c1', runId: 'r-c1', endedAt: 15, stopReason: 'completed', sessionKey: SID }),
       ].join('\n') + '\n', 'utf8')
-      const gateR = await import('./lib/gate.mjs?tier-ledger-replay-c')
+      const gateR = await import('../lib/gate.mjs?tier-ledger-replay-c')
       const snap = gateR.readLedgerSnapshotByKey(SID)
       const row = snap?.agents?.[0]
       checkFn('[TIER-LEDGER] C1 旧格式重放：行形状与改造前逐字相同（无 tier/model 键）【变更 2026-11-28 启动恢复检查：end 行 stopReason 有值才挂键】', () => {
@@ -242,7 +242,7 @@ async function main() {
       check('[TIER-LEDGER] D2 过期确认 → start 行 tier/model 为 null（不写档位）',
         [start?.tier, start?.model], [null, null])
       // 重放侧同口径：null 值行重建后不带档位键
-      const gateR = await import('./lib/gate.mjs?tier-ledger-replay-d')
+      const gateR = await import('../lib/gate.mjs?tier-ledger-replay-d')
       const row = gateR.readLedgerSnapshotByKey(SID)?.agents?.[0]
       check('[TIER-LEDGER] D3 过期落盘行重放 → 快照行不带 tier/model 键',
         [row !== undefined && !('tier' in row), row !== undefined && !('model' in row)], [true, true])
@@ -287,7 +287,7 @@ async function main() {
       const starts = parseLedger(SID).filter((r) => r?.kind === 'start')
       check('[TIER-LEDGER] E1 tier-state 通道缺失 → start 行照落、tier/model null（真实注册表有确认也不显示）',
         [starts.length, starts[0]?.tier, starts[0]?.model], [1, null, null])
-      const gateR = await import('./lib/gate.mjs?tier-ledger-replay-e')
+      const gateR = await import('../lib/gate.mjs?tier-ledger-replay-e')
       const row = gateR.readLedgerSnapshotByKey(SID)?.agents?.[0]
       check('[TIER-LEDGER] E2 通道缺失行重放：形状与旧格式一致（无 tier/model 键）',
         [row?.id, row?.status, row !== undefined && !('tier' in row), row !== undefined && !('model' in row)],
@@ -306,7 +306,7 @@ async function main() {
         'not-json-at-all',
         JSON.stringify({ kind: 'end', agentId: 'ghost', runId: 'r-ghost', endedAt: 9, stopReason: 'completed', sessionKey: SID }),
       ].join('\n') + '\n', 'utf8')
-      const gateR = await import('./lib/gate.mjs?tier-ledger-replay-f')
+      const gateR = await import('../lib/gate.mjs?tier-ledger-replay-f')
       const snap = gateR.readLedgerSnapshotByKey(SID)
       const rows = snap?.agents ?? []
       check('[TIER-LEDGER] F1 脏行防御不变：数字/对象/空串 tier 与对象 model 全归 null → 键级缺席；坏行与孤儿 end 照旧丢弃',
@@ -329,7 +329,7 @@ async function main() {
       ctx.emit('subagent/start', { runId: 'r-new', parentSessionId: SID, id: 'new-agent', name: '新格式' })
       dispose()
       gate.resetConcurrencyConfirmation()
-      const gateR = await import('./lib/gate.mjs?tier-ledger-replay-g')
+      const gateR = await import('../lib/gate.mjs?tier-ledger-replay-g')
       const rows = gateR.readLedgerSnapshotByKey(SID)?.agents ?? []
       const oldRow = rows.find((row) => row.id === 'old')
       const newRow = rows.find((row) => row.id === 'new-agent')
@@ -481,8 +481,8 @@ async function main() {
       // ── M8 端到端（NEW-1 残留闭环）：先 8 路确认 → exit_plan_mode 提交「改为串行执行」
       //    → 实际授权收紧到 1 路，且闸按 1 路锁第 2 路（plan-gate.mjs 串行分支调用
       //    gate.downscaleConcurrencyConfirmation；cross-lane 2 行改动由 lead 授权）。
-      const gateDefault = await import('./lib/gate.mjs')   // 与 plan-gate 内部 import 同一实例
-      const planGate = await import('./lib/plan-gate.mjs')
+      const gateDefault = await import('../lib/gate.mjs')   // 与 plan-gate 内部 import 同一实例
+      const planGate = await import('../lib/plan-gate.mjs')
       gateDefault.resetConcurrencyConfirmation()
       planGate.__resetPlanGate()
       const planListeners = new Map()

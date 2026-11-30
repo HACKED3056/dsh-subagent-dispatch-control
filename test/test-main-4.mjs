@@ -710,10 +710,11 @@ export async function part38() {
         reportExports, ['buildConcurrencyReport', 'buildReasoningConcurrencyReport'])
     }
 
-    // ═══ W7：package.json（版本 + files[] + engines）【变更 2026-11-29 63-合并 M3：1.4.3 → 2.0.0；2026-11-30 v2.0.1：2.0.0 → 2.0.1】═══
+    // ═══ W7：package.json（版本 + files[] + engines）【变更 2026-11-29 63-合并 M3：1.4.3 → 合并包首发；
+    // 【变更 2026-11-30 仓库整理】全仓版本统一 1.0.0（清除 2.0.x 表述），W7-1 断言同步改向】═══
     {
       const pkg = JSON.parse(fs63.readFileSync(new URL('./package.json', PLUGIN_URL), 'utf8'))
-      check('[63] W7-1 版本号已提升到 2.0.1（/dispatch 命令）【变更 v2.0.1】', pkg.version, '2.0.1')
+      check('[63] W7-1 版本号统一为 1.0.0（仓库整理：清除 2.0.x 表述）【变更 2026-11-30 仓库整理】', pkg.version, '1.0.0')
       check('[63] W7-2 files[] 收录 cordis.patch.yml（A-15：patch 必须随包）', pkg.files.includes('cordis.patch.yml'), true)
       check('[63] W7-3 files[] 仍收录 lib 与 client.js（既有交付面不缩水）',
         ['lib', 'client.js'].every((entry) => pkg.files.includes(entry)), true)

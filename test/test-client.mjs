@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { makeGateCtx as makeGateCtxShared, makeStorageShared } from './test-harness.mjs'
 
-const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
 let pass = 0
 let fail = 0
@@ -5508,7 +5508,7 @@ console.log('\n[23] M11：用户确认纪元轮边界 + lastEvent 兜底（四�
 console.log('')
 console.log('[24] M13：串行决策写纪元 → 面板清空旧轮（gate 纪元 + client roundStartByEpoch 合龙）')
 {
-  const gate = await import('./lib/gate.mjs')
+  const gate = await import('../lib/gate.mjs')
   const { displayBatchesOf, batchesOf } = mod.__test
   const idsOf = (entries) => entries.map((entry) => entry.id)
   const MIN = 60000
@@ -5576,8 +5576,8 @@ console.log('[24] M13：串行决策写纪元 → 面板清空旧轮（gate 纪�
 // 事件 → 额外发布 0；④ 512 FIFO 清出的 key 快照一并清理（复用陈旧引用即失败）。
 console.log('\n[R1] 确认纪元投影 view 引用稳定（V11 R1）')
 {
-  const gate = await import('./lib/gate.mjs')
-  const projection = await import('./lib/projection.mjs')
+  const gate = await import('../lib/gate.mjs')
+  const projection = await import('../lib/projection.mjs')
   let fakeNow = 1000
   gate.resetConcurrencyConfirmation()
   const disposeGate = gate.installConcurrencyGate(
@@ -5687,7 +5687,7 @@ console.log('\n[R1] 确认纪元投影 view 引用稳定（V11 R1）')
 console.log('')
 console.log('[N3] SEC-B-01：撤销只删授权不清纪元（闸拦截 + 面板纪元并存合龙）')
 {
-  const gate = await import('./lib/gate.mjs')
+  const gate = await import('../lib/gate.mjs')
   const { displayBatchesOf, batchesOf } = mod.__test
   const MIN = 60000
   const T0 = 1700000000000
@@ -5795,7 +5795,7 @@ console.log('\n[P2] 磁盘事实源：台账落盘→读回→重建 + 投影断
     const SID = 'p2-disk-rebuild'
 
     // ═══ ① 台账落盘（gate 真写盘）→ 全新实例读回（模拟重启重建）═══
-    const gateW = await import('./lib/gate.mjs?p2-writer')
+    const gateW = await import('../lib/gate.mjs?p2-writer')
     const ctxW = makeGateCtx()
     const disposeW = gateW.installConcurrencyGate(ctxW, { now: () => T0 })
     ctxW.emit('subagent/start', { runId: 'run-1', parentSessionId: SID, id: 'child-a', name: '甲代理', provider: 'deepseek' })
@@ -5808,7 +5808,7 @@ console.log('\n[P2] 磁盘事实源：台账落盘→读回→重建 + 投影断
       && fs.existsSync(path.join(sessionDir(SID), 'epochs.jsonl')))
 
     // 全新 gate 实例（模块内存清零）→ 只能从磁盘重建
-    const gateR = await import('./lib/gate.mjs?p2-reader')
+    const gateR = await import('../lib/gate.mjs?p2-reader')
     const snap = gateR.readLedgerSnapshotByKey(SID)
     ok('P2a-1：重启后从磁盘重建台账快照（非 null）', snap !== null)
     check('P2a-2：重建 agents 条数 = 2', snap?.agents?.length, 2)
@@ -5877,7 +5877,7 @@ console.log('\n[P2] 磁盘事实源：台账落盘→读回→重建 + 投影断
       'garbage-line',
       JSON.stringify({ kind: 'decision', epochTime: 300, seq: 2, sessionKey: SIDC }),
     ].join('\n'), 'utf8')
-    const gateC = await import('./lib/gate.mjs?p2-corrupt')
+    const gateC = await import('../lib/gate.mjs?p2-corrupt')
     let corruptThrew = false
     let corruptSnap = null
     try { corruptSnap = gateC.readLedgerSnapshotByKey(SIDC) } catch { corruptThrew = true }
@@ -5890,7 +5890,7 @@ console.log('\n[P2] 磁盘事实源：台账落盘→读回→重建 + 投影断
     const SIDD = 'p2-corrupt-all'
     fs.mkdirSync(sessionDir(SIDD), { recursive: true })
     fs.writeFileSync(path.join(sessionDir(SIDD), 'ledger.jsonl'), '{{{{ not json\n[[[\n', 'utf8')
-    const gateD = await import('./lib/gate.mjs?p2-corrupt-all')
+    const gateD = await import('../lib/gate.mjs?p2-corrupt-all')
     let dThrew = false
     let dSnap = null
     try { dSnap = gateD.readLedgerSnapshotByKey(SIDD) } catch { dThrew = true }
@@ -7319,7 +7319,7 @@ console.log('\n[BIP3] 形态契约：宿主视图 → 客户端解析（两条�
     writeFileSync(pathMod.join(dir, 'ledger.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n')
     process.env.DSH_TP_HOME = root
     try {
-      const gate = await import('./lib/gate.mjs')
+      const gate = await import('../lib/gate.mjs')
       const view = gate.readLedgerSnapshotByKey(key)
       ok('BIP3-1：真实台账视图形状 = { epoch, agents:[{id,…,endedAt,status}] }',
         view !== null && Array.isArray(view.agents) && view.agents[0] !== undefined
@@ -7330,7 +7330,7 @@ console.log('\n[BIP3] 形态契约：宿主视图 → 客户端解析（两条�
         [fromView.get('a1').open, fromView.get('a1').endedAt, fromView.get('a2').open, fromView.get('a2').endedAt],
         [false, E0 + 10 * MIN, true, null])
       // ② settleFacts 摘要通道：宿主 settleFactsOfSnapshot(真实视图) → 客户端解析，结果同表
-      const projection = await import('./lib/projection.mjs')
+      const projection = await import('../lib/projection.mjs')
       const compact = projection.settleFactsOfSnapshot(view)
       // 一行一个 run：a1 一个已收工 run、a2 两个未收工 run → 3 行；v2 带 run 创建时刻
       check('BIP3-3：摘要投影紧凑值形状 { v:2, runs:[[id, createdAt, endedAt|null], …] }',

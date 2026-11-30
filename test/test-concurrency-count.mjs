@@ -14,7 +14,7 @@
  * 核心不变量（P0）：mode === 'parallel' 时，concurrency ≤ max(2, unitCount)，
  * 且用户显式「N 路并发」时 concurrency ≤ N。
  *
- * 运行：node test-concurrency-count.mjs（退出码非 0 即有失败）
+ * 运行：node test/test-concurrency-count.mjs（退出码非 0 即有失败）
  */
 
 import { isDeepStrictEqual, inspect } from 'node:util'
@@ -39,7 +39,7 @@ function check (label, actual, expected) {
 }
 
 const { reasoningPlanOf, analyzeTask, analyzeModality, scoreTask, buildReasoningReport } =
-  await import('./lib/concurrency.mjs')
+  await import('../lib/concurrency.mjs')
 
 /** 核心不变量：parallel 结论必须 ≤ 单元数（且 ≥ 2）。 */
 function checkClampInvariant (label, task) {
@@ -190,10 +190,10 @@ console.log('[CC] P0：建议路数 ≤ 可拆单元数（单元数夹取 + 显�
 // ═══════════════════════════════════════════════════════════════════════════
 console.log('[CC] J：并发数字贯穿 / 批准兜底 / 只读冲突 / 文案同源')
 
-const { askUserToConfirmConcurrency, approvalLanesOf, registerTools, notePlanIntentForTest } = await import('./lib/tools.mjs')
-const { buildReasoningConcurrencyReport } = await import('./lib/report.mjs')
-const { verdictForConcurrency, buildReasoningBrief, planVerdictOf } = await import('./lib/concurrency.mjs')
-const planGate = await import('./lib/plan-gate.mjs')
+const { askUserToConfirmConcurrency, approvalLanesOf, registerTools, notePlanIntentForTest } = await import('../lib/tools.mjs')
+const { buildReasoningConcurrencyReport } = await import('../lib/report.mjs')
+const { verdictForConcurrency, buildReasoningBrief, planVerdictOf } = await import('../lib/concurrency.mjs')
+const planGate = await import('../lib/plan-gate.mjs')
 
 /** 直接调确认卡：userQuestions 选第一项（推荐项），返回卡片与结构化答复。 */
 const askCard = async (verdict, dimensions, task) => {

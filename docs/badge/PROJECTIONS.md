@@ -248,10 +248,10 @@ if (existing.def.stateVersion !== erased.stateVersion) {
 
 ```bash
 # 客户端行为测试（React/ModuleLoader 替身；本插件没有 test.mjs）
-cd <plugin-dir> && node test-client.mjs
+cd <plugin-dir> && node test/test-client.mjs
 
 # Host 集成测试（mock ctx + 真实 vendor schema，覆盖注册 / dispose / wire 守卫）
-node test-integration.mjs
+node test/test-integration.mjs
 
 # 两个套件一起跑（package.json 里已声明 scripts，W7-002）
 npm test

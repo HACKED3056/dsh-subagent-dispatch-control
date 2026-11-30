@@ -29,16 +29,16 @@
  *      并标注「（徽标）」；badge 与 tier-config 并存 → tier-config 优先显示（不标注）；
  *      清除后（tier-config 与徽标字段都删）→ 显示未设置；badge 读不到 → 静默退回。
  *
- * 运行：node test-tier-command.mjs
+ * 运行：node test/test-tier-command.mjs
  * 输出：=== 结果: N 通过, M 失败 ===；失败时退出码 1。
  */
 
 import assert from 'node:assert/strict'
 
-const { parseTierAction, createTierCommandHandler, installTierCommand } = await import('./lib/command.mjs')
-const tierConfig = await import('./lib/tier-config.mjs')
-const tierState = await import('./lib/tier-state.mjs')
-const { apply } = await import('./lib/index.js')
+const { parseTierAction, createTierCommandHandler, installTierCommand } = await import('../lib/command.mjs')
+const tierConfig = await import('../lib/tier-config.mjs')
+const tierState = await import('../lib/tier-state.mjs')
+const { apply } = await import('../lib/index.js')
 
 let pass = 0
 let fail = 0

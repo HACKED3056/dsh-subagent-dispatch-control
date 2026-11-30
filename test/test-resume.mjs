@@ -17,7 +17,7 @@
  *       refusal → 「重派或改派」（纯提示，不新增拦截）。
  *
  * 磁盘卫生：DSH_TP_HOME 重定向到 mkdtemp 临时目录，绝不写真实 ~/.dsh。
- * 运行：cd 02-team-preflight && node test-resume.mjs
+ * 运行：cd 02-team-preflight && node test/test-resume.mjs
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -190,7 +190,7 @@ console.log('\n[C] check_subagent_selection 报告：未完成子代理段')
   // 端到端：磁盘 ledger.jsonl → gate 快照 → tools 报告。
   // fake ctx 形状沿用 test.mjs fakeCtx 的最小集（tools/apply 全装，取 check 工具）。
   process.env.DSH_SUBROUTE_HOME = home // 偏好层也隔离（绝不读写真实 ~/.dsh）
-  const { apply } = await import('./lib/index.js')
+  const { apply } = await import('../lib/index.js')
   const makeCtx = () => {
     const registeredTools = []
     const listeners = {}
@@ -290,7 +290,7 @@ console.log('\n[C] check_subagent_selection 报告：未完成子代理段')
 
 console.log('\n[D] installConcurrencyPrompt：恢复检查句（section text 追加）')
 {
-  const { installConcurrencyPrompt } = await import('./lib/services.mjs')
+  const { installConcurrencyPrompt } = await import('../lib/services.mjs')
   const sections = []
   const ctx = {
     get(s) { return s === 'systemPrompt' ? ctx.systemPrompt : undefined },
@@ -318,7 +318,7 @@ console.log('\n[D] installConcurrencyPrompt：恢复检查句（section text 追
 
 console.log('\n[F] 【变更 2026-11-28 死亡语义】T2：stale-running 渲染（44/46min 边界 + now 注入）')
 {
-  const toolsMod = await import('./lib/tools.mjs')
+  const toolsMod = await import('../lib/tools.mjs')
   const { staleRunningNoteOf, STALE_RUNNING_MS, __setReportNow, __restoreReportNow } = toolsMod
 
   // F1 常量：与 client.js 同一条 45min 口径
@@ -348,7 +348,7 @@ console.log('\n[F] 【变更 2026-11-28 死亡语义】T2：stale-running 渲染
 
   // F7 buildReport 端到端（now 注入）：46min 老行出注、44min 新行零漂移
   //    会话键各用例独立（同一键在快照复验窗口内覆写台账会读旧快照，与 C 组同款纪律）。
-  const { apply } = await import('./lib/index.js?resume-f')
+  const { apply } = await import('../lib/index.js?resume-f')
   const makeCtxF = () => {
     const registeredTools = []
     const target = {
@@ -417,7 +417,7 @@ console.log('\n[F] 【变更 2026-11-28 死亡语义】T2：stale-running 渲染
 
 console.log('\n[E] check_subagent_selection 工具描述：声明未完成子代理段')
 {
-  const { apply } = await import('./lib/index.js?resume-desc')
+  const { apply } = await import('../lib/index.js?resume-desc')
   const registeredTools = []
   apply({
     get() { return undefined },

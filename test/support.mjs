@@ -1,7 +1,7 @@
 /**
  * dsh-team-preflight 逻辑自测（零依赖，不启动 DSH）。
  * 用真实会话数据 + 构造的假 ctx 验证：路由解析、投影读取、报告生成、降级行为。
- * 运行：node test.mjs
+ * 运行：node test/test.mjs
  */
 import { apply, name, resolveEffectiveRoute } from '../lib/index.js'
 import {
@@ -13,7 +13,7 @@ import {
   labelOf, rangeLines, splitHintOf, executionTips,
 } from '../lib/messages.mjs'
 import { buildConcurrencyReport, buildReasoningConcurrencyReport } from '../lib/report.mjs'
-import { createChecker } from '../test-harness.mjs'
+import { createChecker } from './test-harness.mjs'
 
 // ── 断言器（W7-004 / W7-005）──
 // 旧实现：JSON.stringify(actual) === JSON.stringify(expected)。它把数组中的 undefined

@@ -20,12 +20,12 @@
  *
  * 纪律：零依赖（只用 node:assert/strict）、不读盘、不写盘、不发真实事件。
  *
- * 运行：cd 02-team-preflight && node test-notice-cap.mjs
+ * 运行：cd 02-team-preflight && node test/test-notice-cap.mjs
  */
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createOrphanNoticeState } from './lib/notice.mjs'
+import { createOrphanNoticeState } from '../lib/notice.mjs'
 
 let passed = 0
 const failures = []
@@ -191,7 +191,7 @@ check('C6 非正数 / 非有限 cap 一律回落到默认上限（防「cap=0 = 
  *   ledger.mjs ──> facts-store.mjs ──> { gate, projection, tools, command }
  * 反向边（projection→gate、command→tools）一旦回来，说明分层倒置复发。
  */
-const readLibSource = (name) => readFileSync(new URL('./lib/' + name, import.meta.url), 'utf8')
+const readLibSource = (name) => readFileSync(new URL('../lib/' + name, import.meta.url), 'utf8')
 
 check('D1 facts-store.mjs 只依赖台账实现（不 import 任何业务模块）', () => {
   const imports = [...readLibSource('facts-store.mjs').matchAll(/^import .* from '([^']+)'/gm)]
