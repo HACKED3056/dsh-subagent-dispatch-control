@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <img alt="npm" src="https://img.shields.io/npm/v/dsh-subagent-dispatch-control?style=flat-square">
   <img alt="version" src="https://img.shields.io/badge/version-1.0.0-6c5ce7?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3da639?style=flat-square">
   <img alt="DSH" src="https://img.shields.io/badge/DSH-0.2.2--0_~_0.3.0-4b6fff?style=flat-square">
@@ -61,9 +62,17 @@ DSH 官方提供了 `subagent` 与 Team 能力：主代理可以把任务派给�
 
 ## 安装、更新、卸载
 
-前提：DSH `>=0.2.2-0 <0.3.0`，Node.js `>=24.9.0`。插件以本地目录形式链接进 profile，不需要发布到 npm。
+前提：DSH `>=0.2.2-0 <0.3.0`，Node.js `>=24.9.0`。插件已发布到 npm，推荐用 DSH CLI 一键安装；也可以手动以本地目录形式链接进 profile。
 
-### 手动安装
+### npm 安装（推荐）
+
+```console
+dsh plugin --profile desktop add dsh-subagent-dispatch-control
+```
+
+需要可用的 DSH CLI。桌面端用宿主自带的 CLI：`<安装目录>\resources\runtime\cli\bin\dsh.cmd`。装完后从系统托盘退出 DSH 再启动，新插件才会加载。
+
+### 手动安装（备选）
 
 1. 把解压后的 `dsh-subagent-dispatch-control/` 放到 `~/.dsh/plugins/dsh-subagent-dispatch-control/`。
 2. 在 `~/.dsh/profiles/desktop/package.json` 的 `dependencies` 中加入链接依赖：
@@ -95,7 +104,15 @@ JSON.parse(localStorage.getItem('tp-batch-idle-diag:last') || '{}').rev
 
 ### 更新
 
-用新版本整体替换 `~/.dsh/plugins/dsh-subagent-dispatch-control/` 目录内容，profile 的 `dependencies` 与 `cordis.patch.yml` 不需要改动，然后托盘重启。建议先备份旧目录，替换后按上面的方式确认 rev。
+npm 安装的用 CLI 拉最新版：
+
+```console
+dsh plugin --profile desktop add dsh-subagent-dispatch-control@latest
+```
+
+也可以重跑上面的 `add` 命令；随后从系统托盘退出 DSH 再启动。
+
+手动安装的用新版本整体替换 `~/.dsh/plugins/dsh-subagent-dispatch-control/` 目录内容，profile 的 `dependencies` 与 `cordis.patch.yml` 不需要改动，然后托盘重启。建议先备份旧目录，替换后按上面的方式确认 rev。
 
 ### 卸载
 
