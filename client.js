@@ -3669,7 +3669,7 @@ window.__ModuleLoader__.load({
      * 核对「宿主是否真的加载了新 bundle」。旧值 'v7-segments' 自 2026-11-28
      * 的 latestDispatch / orphan / errorAt 合入后已不代表当前构建。
      */
-    const CLIENT_REV = 'v1.0.0'
+    const CLIENT_REV = 'v1.1.0'
     // 展示上限已取消：菜单改为**全部显示 + 滚动**（用户反馈「不显示完全的，或者没有滚动条的」）。
     // W5-P3-01：MAX_VISIBLE 死常量已删（全插件含 test*.mjs 0 引用；旧注释「保留为向后兼容旧测试」不实）。
     // 不要重新引入常量裁剪 —— 上限由菜单 max-height + overflow-y 滚动承担。
@@ -3766,6 +3766,18 @@ window.__ModuleLoader__.load({
     const EMPTY_AGENTS_TEXT = '当前没有派遣的子代理'
     const EMPTY_SHARED_TEXT = '当前没有共享任务'
     const EMPTY_PLAN_TEXT = '当前没有任务计划'
+    /**
+     * U3（Issue#2）共享任务行三态标记文案 —— 只读提示，绝不改官方任务板状态：
+     *   未认领   —— pending + 无 ownerId + 未被 blockedBy 挡住（「真的没人干」）；
+     *   认领超时 —— 未认领时长 ≥ facts 契约键 teamPreflightUnclaimed.warnMs（加深强调）；
+     *   待收尾   —— 任务仍 in_progress 但 owner 子代理的**客户端行**已 ended
+     *               （「干完了没记账」，与 X16 的 settleFacts/台账检测**不同源**）。
+     * 时长在 sharedTaskStateTextOf 里拼接（「未认领 · 已等 3分05秒」）；facts 键缺失
+     * 时只显示状态词（优雅降级，绝不假装知道等了多久）。
+     */
+    const TASK_STATE_UNCLAIMED = '未认领'
+    const TASK_STATE_OVERDUE = '认领超时'
+    const TASK_STATE_AWAITING_CLOSE = '待收尾'
     /** X10 修法三：「待领取」组最多直列的行数；超出折叠成「+N 项」
      *  （X12 起「+N 项」是可点击的展开/收起按钮，不再是死文本）。 */
     const MAX_UNCLAIMED_ROWS = 10
@@ -3849,6 +3861,18 @@ window.__ModuleLoader__.load({
 /* X16：stale 共享任务标注（任务 in_progress 但 owner 子代理已结束）——小号警示色、
    不换行、跟在 owner 之后；灰/警示（不抢行），只提示，不改任务状态。 */
 .tp-task-health{flex:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:2px;color:var(--dsw-alias-state-warning-primary,#c47f17);font-size:10px;line-height:16px}
+/* U3（Issue#2）：共享任务行三态标记（未认领 / 认领超时 / 待收尾）。
+   与 .tp-task-health 同族（10px、单行、不换行、不抢行），但语义是「状态」不是「死任务原因」：
+   · 未认领   —— warning 黄（与 .tp-paused / ⏹ 同色系）；
+   · 认领超时 —— 加深强调：升到 danger 色 + 加粗（比未认领更该被看见，但不是报错）；
+   · 待收尾   —— warning 黄（干完了没记账，提示主模型收尾）。
+   时长（「已等 N分N秒」）来自 facts 契约键 teamPreflightUnclaimed；键缺失时只显示状态词。 */
+.tp-task-state{flex:none;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:2px;font-size:10px;line-height:16px;font-variant-numeric:tabular-nums}
+.tp-task-state-unclaimed{color:var(--dsw-alias-state-warning-primary,#c47f17)}
+.tp-task-state-overdue{color:var(--dsw-alias-state-danger-primary,#e5484d);font-weight:600}
+.tp-task-state-awaiting-close{color:var(--dsw-alias-state-warning-primary,#c47f17)}
+/* 待领取组行没有 owner 列（owner 恒空），三态标记直接靠右对齐，避免和 subject 挤在一起。 */
+.tp-shared-task-row.tp-unclaimed .tp-task-state{margin-left:auto}
 /* 最近一轮：行整体降噪，状态点按任务状态显示 ○ / ✓ / ▸（未知不宣称完成）。 */
 .tp-shared-task-row-past .tp-text{color:var(--dsw-alias-label-tertiary,#888)}
 /* X10 修法三：「待领取」组标题行（组内小标题，复用节标题的降噪样式）。 */
@@ -4743,6 +4767,267 @@ window.__ModuleLoader__.load({
       } catch { return undefined }
     }
 
+    /* ══════════════════════════════════════════════════════════════════════
+     * U3（Issue#2）共享任务三态：未认领 / 认领超时 / 待收尾
+     * ──────────────────────────────────────────────────────────────────────
+     * 背景（Issue#2 实测 task-57/58）：root 建了共享任务但派发 prompt 没带 task id →
+     * 子代理不 claim、完成后不 complete → 面板长期 pending。修法是**提醒式闭环**
+     * （老化升级提醒 + 结束未记账检测 + 放行回执注入），面板这层只负责「看得见」：
+     *   · 未认领   —— pending 无 owner 且未被 blockedBy 挡住（真的没人干）；
+     *   · 认领超时 —— 未认领时长 ≥ 契约键 teamPreflightUnclaimed.warnMs（加深强调；
+     *                facts 由 U1 经自有 summary 投影 subagentTeamFacts 送达）；
+     *   · 待收尾   —— 任务仍 in_progress 但 owner 子代理的客户端行已 ended
+     *                 （干完了没记账；与 X16 的死任务检测**不同源**）。
+     * 边界（与全文件纪律一致）：纯展示、只读；任何缺失 / 脏值 → undefined（不标注），
+     * 绝不抛错、绝不改官方任务板状态、不新增 Host 投影、不占新槽位。
+     * ══════════════════════════════════════════════════════════════════════ */
+
+    /**
+     * U3 契约键（U1 服务端写、U3 客户端读；键名固定，双方逐字遵守）。
+     * 值形状：{ warnMs: number, since: { [taskId]: epochMs } }
+     *
+     * 定版载体（U1 + lead 2026-12-01）：本插件**自有** summary 投影
+     *   key = 'subagentTeamFacts'，view = null | { teamPreflightUnclaimed: {warnMs, since} }
+     * 主通道 useProjection('subagentTeamFacts')；摘要通道
+     * selfSummary.projectionValues.subagentTeamFacts 兜底（summary:true 两通道都到）。
+     * ⚠ 新增该投影调用使 hook 数 13 → 14（追加在 turnOutline 之后，前序顺序不变）——
+     * 既有断言 test-client 7h-1/7h-4 需随本【变更】+1 / 末位追加（U4 统一更新测试）。
+     */
+    const TEAM_PREFLIGHT_UNCLAIMED_KEY = 'teamPreflightUnclaimed'
+    /** U1 定版载体投影 key（summary:true → 摘要通道可读）。 */
+    const TEAM_FACTS_PROJECTION_KEY = 'subagentTeamFacts'
+
+    /**
+     * 规整 facts 契约键 teamPreflightUnclaimed 的**值**。纯函数，绝不抛错。
+     *
+     * 契约形状（U1 写 / U3 读，逐字遵守）：
+     *   { warnMs: number, since: { [taskId]: epochMs } }
+     *   · warnMs —— 未认领老化阈值（毫秒；未认领时长 ≥ 它升级成「认领超时」）；
+     *   · since  —— 每个任务「首次观测到未认领」的时刻（epoch ms，宿主时钟）。
+     *
+     * 优雅降级（键缺失 / 形状不符 → 面板只显示「未认领」，不带时长）：
+     *   · 非对象 / 数组 → null（等于「键不存在」）；
+     *   · warnMs 非有限正数 → warnMs=null（不升级超时；since 可用时仍显示时长）；
+     *   · since 非对象 → 空 Map（没有时长）；
+     *   · since 单条脏值（非有限正数）→ 丢弃该条（不猜）；
+     *   · warnMs 与 since 都不可用 → null。
+     *
+     * @param {unknown} value - facts 投影里该键的原值
+     * @returns {{warnMs: number|null, since: Map<string, number>}|null}
+     */
+    function normalizeUnclaimedAging(value) {
+      try {
+        if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
+        const warnMs = typeof value.warnMs === 'number' && Number.isFinite(value.warnMs) && value.warnMs > 0
+          ? value.warnMs
+          : null
+        const since = new Map()
+        const sinceRaw = value.since
+        if (sinceRaw !== null && typeof sinceRaw === 'object' && !Array.isArray(sinceRaw)) {
+          for (const key of Object.keys(sinceRaw)) {
+            const at = sinceRaw[key]
+            if (typeof at === 'number' && Number.isFinite(at) && at > 0) since.set(key, at)
+          }
+        }
+        if (warnMs === null && since.size === 0) return null
+        return { warnMs, since }
+      } catch { return null }
+    }
+
+    /** 从容器对象上取契约键（非对象 / 无该键 / 值为 undefined → undefined）。纯函数。 */
+    function contractFieldOf(container) {
+      if (container === null || typeof container !== 'object' || Array.isArray(container)) return undefined
+      return Object.prototype.hasOwnProperty.call(container, TEAM_PREFLIGHT_UNCLAIMED_KEY)
+        ? container[TEAM_PREFLIGHT_UNCLAIMED_KEY]
+        : undefined
+    }
+
+    /**
+     * 读契约键 teamPreflightUnclaimed 的**载体容错**适配器（客户端侧唯一读点）。纯函数。
+     *
+     * 定版载体（U1 + lead 2026-12-01）：本插件自有 summary 投影 subagentTeamFacts，其 view 为
+     *   null | { teamPreflightUnclaimed: { warnMs, since } }
+     * 两条通道都读（summary:true）：A1 useProjection('subagentTeamFacts')（主通道，即时）；
+     * A2 selfSummary.projectionValues.subagentTeamFacts（摘要通道兜底，与 settleFacts 同源）。
+     * 读取顺序（最可能 → 兜底，命中即用）：
+     *   ① A1 投影 view 顶层 teamPreflightUnclaimed（定版主通道）；
+     *   ② A2 摘要 projectionValues.subagentTeamFacts.teamPreflightUnclaimed；
+     *   ③ ledgerSnapshot 投影 view 顶层（subagentLedgerSnapshot，旧方案兜底）；
+     *   ④ projectionValues 顶层直接挂契约键 / 任一 facts 投影 view 的附加字段。
+     * 都读不到 / 形状不符 → null（面板优雅降级为「未认领」不带时长、不升级超时）。
+     *
+     * @param {unknown} ledgerProjection - useProjection('subagentLedgerSnapshot') 的值
+     * @param {unknown} selfSummary - 本会话（父会话）的 SessionSummary
+     * @param {unknown} teamFactsProjection - useProjection('subagentTeamFacts') 的值（定版载体）
+     * @returns {{warnMs: number|null, since: Map<string, number>}|null}
+     */
+    function teamPreflightAgingOf(ledgerProjection, selfSummary, teamFactsProjection) {
+      try {
+        // ① 定版主通道：useProjection('subagentTeamFacts') → { teamPreflightUnclaimed: {...} }
+        //    形状不符 → 视为「这个载体没给有效事实」，继续尝试后面的兜底载体
+        //    （不因一个脏载体丢掉另一条通道上的有效事实）。
+        const fromProjection = normalizeUnclaimedAging(contractFieldOf(teamFactsProjection))
+        if (fromProjection !== null) return fromProjection
+        const projectionValues = selfSummary !== null && selfSummary !== undefined
+          && typeof selfSummary === 'object' && !Array.isArray(selfSummary)
+          ? selfSummary.projectionValues
+          : undefined
+        if (projectionValues !== null && projectionValues !== undefined
+          && typeof projectionValues === 'object' && !Array.isArray(projectionValues)) {
+          // ② 摘要通道：selfSummary.projectionValues.subagentTeamFacts.teamPreflightUnclaimed
+          const fromSummary = normalizeUnclaimedAging(contractFieldOf(projectionValues[TEAM_FACTS_PROJECTION_KEY]))
+          if (fromSummary !== null) return fromSummary
+          // ④ 兜底：契约键直接挂在 projectionValues 顶层（U1 若改注册独立 summary 投影）
+          const direct = normalizeUnclaimedAging(contractFieldOf(projectionValues))
+          if (direct !== null) return direct
+        }
+        // ③ 兜底：ledgerSnapshot 投影 view 顶层（旧方案）
+        const fromLedger = normalizeUnclaimedAging(contractFieldOf(ledgerProjection))
+        if (fromLedger !== null) return fromLedger
+        if (projectionValues === null || typeof projectionValues !== 'object'
+          || Array.isArray(projectionValues)) return null
+        // ⑤ 兜底：任一 facts 投影 view 的附加字段（如 subagentSettleFacts.teamPreflightUnclaimed）
+        for (const key of Object.keys(projectionValues)) {
+          const nested = normalizeUnclaimedAging(contractFieldOf(projectionValues[key]))
+          if (nested !== null) return nested
+        }
+        return null
+      } catch { return null }
+    }
+
+    /**
+     * 共享任务行三态判定（U3 核心纯函数；U4 单测入口）。只读，绝不抛错。
+     *
+     * 判定顺序（互斥；都不命中 → undefined = 普通行，不标注）：
+     *   ① 未认领 / 认领超时：task.status === 'pending' 且无 ownerId 且**未被 blockedBy 挡住**
+     *      （blockedBy 非空 = 合法等待上游任务，与 lib/notice.mjs readOrphanTasks 同口径；
+     *       被挡住的 pending 不加标记、不催领）。
+     *      since[task.id] 与 now 都可读 → waitMs = max(0, now - since)；
+     *      waitMs ≥ warnMs → 'overdue'（认领超时，加深强调），否则 'unclaimed'（未认领）。
+     *      facts 缺失 → waitMs=null / warnMs=null → 只可能是 'unclaimed'（无时长）。
+     *   ② 待收尾：task.status === 'in_progress' 且有 ownerId，且该 owner 在
+     *      endedOwnerIds（客户端 agent 行 ended 状态集合，见 endedAgentIdsOf）里。
+     *      与 X16 的 taskHealthOf **不同源**（X16 读 settleFacts/台账，这里读客户端行判态）；
+     *      两者都只是提示，绝不改任务状态。
+     *
+     * @param {unknown} task - 共享任务行（agentTeam.tasks 的一行或面板行）
+     * @param {{now?: number, aging?: {warnMs: number|null, since: Map<string, number>}|null,
+     *   endedOwnerIds?: Set<string>}} [context] - 判定原料（都可缺失 → 优雅降级）
+     * @returns {{state: 'unclaimed'|'overdue'|'awaiting-close', waitMs: number|null,
+     *   warnMs: number|null, emphasize: boolean}|undefined}
+     *   waitMs 仅未认领两态有值（时长不可读时为 null）；emphasize 为 true 仅 'overdue'。
+     */
+    function sharedTaskStateOf(task, context) {
+      try {
+        if (task === null || typeof task !== 'object' || Array.isArray(task)) return undefined
+        const status = typeof task.status === 'string' ? task.status : ''
+        const ownerId = typeof task.ownerId === 'string' ? task.ownerId.trim() : ''
+        const ctx = context !== null && context !== undefined
+          && typeof context === 'object' && !Array.isArray(context) ? context : {}
+        if (status === 'pending' && ownerId === '') {
+          // 被依赖挡住的 pending 是合法等待（不是「没人认领」）—— 不加三态标记。
+          // 行来源二选一：unclaimedTasksOf 的行带 blockedBy 只读副本；直接传任务板原行也可。
+          if (Array.isArray(task.blockedBy) && task.blockedBy.length > 0) return undefined
+          const aging = ctx.aging !== null && ctx.aging !== undefined
+            && typeof ctx.aging === 'object' && !Array.isArray(ctx.aging) ? ctx.aging : null
+          const taskId = typeof task.id === 'string' ? task.id : ''
+          const since = aging !== null && aging.since instanceof Map && taskId !== ''
+            ? aging.since.get(taskId)
+            : undefined
+          const now = typeof ctx.now === 'number' && Number.isFinite(ctx.now) ? ctx.now : Date.now()
+          const waitMs = typeof since === 'number' && Number.isFinite(since) && since > 0
+            ? Math.max(0, now - since)
+            : null
+          const warnMs = aging !== null && typeof aging.warnMs === 'number'
+            && Number.isFinite(aging.warnMs) && aging.warnMs > 0 ? aging.warnMs : null
+          const overdue = waitMs !== null && warnMs !== null && waitMs >= warnMs
+          return {
+            state: overdue ? 'overdue' : 'unclaimed',
+            waitMs,
+            warnMs,
+            emphasize: overdue,
+          }
+        }
+        if (status === 'in_progress' && ownerId !== '') {
+          const endedOwnerIds = ctx.endedOwnerIds
+          if (endedOwnerIds instanceof Set && endedOwnerIds.has(ownerId)) {
+            return { state: 'awaiting-close', waitMs: null, warnMs: null, emphasize: false }
+          }
+        }
+        return undefined
+      } catch { return undefined }
+    }
+
+    /**
+     * 三态标记的显示文案（纯函数）：状态词 +（可读且 ≥1 秒时）等待时长。
+     *   unclaimed      → 「未认领」/「未认领 · 已等 3分05秒」
+     *   overdue        → 「认领超时」/「认领超时 · 已等 4分12秒」
+     *   awaiting-close → 「待收尾」（没有「等待时长」语义：owner 已结束，等的是收尾）
+     * 时长用 formatDuration（与 agent 行 metrics 同一格式化口径）。
+     * @param {ReturnType<typeof sharedTaskStateOf>} state - sharedTaskStateOf 的返回值
+     * @returns {string} '' 表示不标注
+     */
+    function sharedTaskStateTextOf(state) {
+      if (state === null || state === undefined || typeof state !== 'object') return ''
+      const kind = state.state
+      if (kind !== 'unclaimed' && kind !== 'overdue' && kind !== 'awaiting-close') return ''
+      const label = kind === 'overdue' ? TASK_STATE_OVERDUE
+        : kind === 'awaiting-close' ? TASK_STATE_AWAITING_CLOSE
+        : TASK_STATE_UNCLAIMED
+      // <1 秒不显示时长：「已等 0秒」没有信息量，只会让行变长。
+      const waitText = typeof state.waitMs === 'number' && Number.isFinite(state.waitMs)
+        && state.waitMs >= 1000
+        ? formatDuration(state.waitMs)
+        : ''
+      return waitText === '' ? label : label + ' · 已等 ' + waitText
+    }
+
+    /**
+     * 客户端 agent 行「已结束（ended）」集合（U3 待收尾判据）。纯函数，绝不抛错。
+     *
+     * 与 agent 行渲染**同源**（不另起一套判态）：
+     *   · isRunning（W8：官方 subagentTiming / 会话级状态 = 本插件运行判据）为真 → **不算结束**
+     *     （疑似中断 stale 仍算「在跑」，行上是 ◌ 不是 ended，绝不宣称结束）；
+     *   · 台账确切收场（X17）：status=error 且 endedAt/errorAt 非空；status=completed/ended
+     *     且 endedAt 非空 → 结束（跨重启的磁盘事实，摘要不可读也能判）；
+     *   · statusReadableOf（W9：会话级状态 / timing 可读）为真且不在跑 → 可判定已结束。
+     * external 模式没有本地子会话 → 无法判定，一律不进集合。
+     *
+     * @param {Array} agents - 实际展示的 agent 行（displayAgents）
+     * @param {unknown} summaries - useSessions(state => state.byId)
+     * @param {unknown} statuses - 会话级状态（useSessionStatus）
+     * @param {unknown} ledgerStatus - ledgerStatusOf 的 Map
+     * @returns {Set<string>}
+     */
+    function endedAgentIdsOf(agents, summaries, statuses, ledgerStatus) {
+      const ids = new Set()
+      try {
+        for (const agent of Array.isArray(agents) ? agents : []) {
+          if (agent === null || typeof agent !== 'object' || Array.isArray(agent)) continue
+          if (typeof agent.id !== 'string' || agent.id === '') continue
+          if (agent.mode === 'external') continue
+          if (isRunning(summaries, agent.id, statuses) === true) continue
+          const ledger = ledgerStatus !== null && ledgerStatus !== undefined
+            && typeof ledgerStatus === 'object' && typeof ledgerStatus.get === 'function'
+            ? ledgerStatus.get(agent.id)
+            : undefined
+          if (ledger !== null && ledger !== undefined && typeof ledger === 'object') {
+            const { status } = ledger
+            if (status === 'error' && (ledger.endedAt != null || ledger.errorAt != null)) {
+              ids.add(agent.id)
+              continue
+            }
+            if ((status === 'completed' || status === 'ended') && ledger.endedAt != null) {
+              ids.add(agent.id)
+              continue
+            }
+          }
+          if (statusReadableOf(summaries, agent.id, statuses) === true) ids.add(agent.id)
+        }
+      } catch { /* 纯展示判据：任何异常都降级为「不标注」 */ }
+      return ids
+    }
+
     /**
      * 读某子代理的「最后事件时刻」（subagentLastEvent 投影，跨重启不变的历史事实）。
      * 从 SessionSummary.projectionValues.subagentLastEvent 取（summary 投影）。
@@ -4901,8 +5186,12 @@ window.__ModuleLoader__.load({
      *   - subject 空白的脏任务跳过（与 sharedTasksOf 一致）
      *   - 排序按 id 数字降序（最新在前）；无数字的排最后；上限与折叠由渲染层处理
      *
+     * U3（Issue#2）补充：行携带 `blockedBy`（只读副本）—— 面板三态判定要区分
+     * 「真的没人认领」与「被依赖挡住的合法等待」（后者不标「未认领」、不催领）。
+     * 只增字段、不改筛选/排序语义（既有断言只看 id / subject / status）。
+     *
      * @param {unknown} team - 官方 agentTeam 投影
-     * @returns {Array<{id: string, subject: string, status: 'pending'}>}
+     * @returns {Array<{id: string, subject: string, status: 'pending', blockedBy: string[]}>}
      */
     function unclaimedTasksOf(team) {
       if (team === null || typeof team !== 'object' || Array.isArray(team)) return []
@@ -4918,7 +5207,11 @@ window.__ModuleLoader__.load({
         const subject = typeof task.subject === 'string' ? task.subject.trim() : ''
         if (subject === '') continue
         const id = typeof task.id === 'string' && task.id.trim() !== '' ? task.id.trim() : '(无 id)'
-        list.push({ id, subject, status: 'pending' })
+        // U3：只读复制 blockedBy（非字符串 / 空白项丢弃）—— 三态判定用，不改任务板。
+        const blockedBy = Array.isArray(task.blockedBy)
+          ? task.blockedBy.filter((entry) => typeof entry === 'string' && entry.trim() !== '')
+          : []
+        list.push({ id, subject, status: 'pending', blockedBy })
       }
       // id 数字降序（最新在前）；无数字的脏 id 排最后；同值按字符串降序保证稳定。
       list.sort((a, b) => {
@@ -8353,10 +8646,18 @@ window.__ModuleLoader__.load({
      *   （settleFacts 双通道合并，taskHealthOf 事实源①；缺省 undefined = 不检测）
      * @param {Map<string, {status: string|undefined, endedAt: number|null}>} [ledgerStatus] - X16：
      *   台账状态行（ledgerStatusOf，taskHealthOf 事实源②；缺省 undefined = 不检测）
+     * @param {Set<string>} [orphanIds] - NEW-8：孤儿运行集合（taskHealthOf 用）
+     * @param {{now?: number, aging?: {warnMs: number|null, since: Map<string, number>}|null,
+     *   endedOwnerIds?: Set<string>}} [stateCtx] - U3（Issue#2）三态判定原料：
+     *   渲染时刻 now / 未认领老化事实（契约键 teamPreflightUnclaimed）/ owner 已结束集合。
+     *   缺省 / 脏值 → 三态判定优雅降级（未认领照显示但不带时长、不升级超时、不标待收尾）。
      */
-    function renderSharedTasksSection(tasks, roundMode, title, unclaimed, unclaimedExpanded, toggleUnclaimed, ledgerFacts, ledgerStatus, orphanIds) {
+    function renderSharedTasksSection(tasks, roundMode, title, unclaimed, unclaimedExpanded, toggleUnclaimed, ledgerFacts, ledgerStatus, orphanIds, stateCtx) {
       const lastRound = roundMode === 'last'
       const pendingList = Array.isArray(unclaimed) ? unclaimed : []
+      // U3：三态判定的上下文（所有字段都可缺失 —— sharedTaskStateOf 内部逐项降级）。
+      const stateContext = stateCtx !== null && stateCtx !== undefined
+        && typeof stateCtx === 'object' && !Array.isArray(stateCtx) ? stateCtx : {}
       const rows = []
       // ── 组一：进行中（现状保留；两组都空才出空状态行）──
       if (tasks.length === 0) {
@@ -8387,6 +8688,12 @@ window.__ModuleLoader__.load({
           // data-status / data-group / 行 class，也绝不改官方任务板状态。
           const health = taskHealthOf(task, ledgerFacts, ledgerStatus, orphanIds)
           const healthAttrs = health === undefined ? {} : { 'data-task-health': health }
+          // U3（Issue#2）三态：本组只会命中「待收尾」（任务仍 in_progress 但 owner 行已 ended）。
+          // 只加 span / data-task-state，不改 data-status / data-group / 行 class，
+          // 也绝不改官方任务板状态（提醒式，不接管）。
+          const state = sharedTaskStateOf(task, stateContext)
+          const stateAttrs = state === undefined ? {} : { 'data-task-state': state.state }
+          const stateText = sharedTaskStateTextOf(state)
           const healthText = health === 'agent-error' ? '⚠ 子代理报错，任务未收工'
             : health === 'agent-completed' ? '⚠ 子代理已完成，任务未收工'
             : health === 'agent-ended' ? '⚠ 子代理已结束，任务未收工'
@@ -8410,6 +8717,7 @@ window.__ModuleLoader__.load({
             'data-group': 'batch',
             'data-round': lastRound ? 'last' : 'current',
             ...healthAttrs,
+            ...stateAttrs,
             key: task.id,
             title: task.subject,
           }, [
@@ -8423,6 +8731,15 @@ window.__ModuleLoader__.load({
               key: 'owner',
               title: task.ownerName === '' ? undefined : task.ownerName,
             }, task.ownerName === '' ? '(未指派)' : task.ownerName),
+            // U3：三态标记插在 health 文案**之前** —— 既有断言把 health span 当行尾
+            // （test-client 16b-33/34：children[children.length - 1] 是 ⚠ 文案），
+            // 状态标记前置后，既有行尾语义与断言零变化。
+            state === undefined ? null : h('span', {
+              className: 'tp-task-state tp-task-state-' + state.state,
+              key: 'state',
+              'data-task-state': state.state,
+              title: stateText,
+            }, stateText),
             healthText === null ? null : h('span', {
               className: 'tp-task-health',
               key: 'health',
@@ -8444,18 +8761,31 @@ window.__ModuleLoader__.load({
         const hidden = pendingList.length - MAX_UNCLAIMED_ROWS
         const shown = expanded || hidden <= 0 ? pendingList : pendingList.slice(0, MAX_UNCLAIMED_ROWS)
         for (const task of shown) {
+          // U3（Issue#2）三态：本组只会命中「未认领 / 认领超时」——pending 无 owner 且
+          // 未被 blockedBy 挡住的才算未认领；被挡住的保持旧渲染（不加标记、不催领）。
+          // 时长来自 facts 契约键 teamPreflightUnclaimed；键缺失 → 只显示状态词。
+          const state = sharedTaskStateOf(task, stateContext)
+          const stateAttrs = state === undefined ? {} : { 'data-task-state': state.state }
+          const stateText = sharedTaskStateTextOf(state)
           rows.push(h('li', {
             className: 'tp-row tp-shared-task-row tp-unclaimed',
             'data-task-id': task.id,
             'data-status': 'pending',
             'data-group': 'unclaimed',
             'data-round': 'current',
+            ...stateAttrs,
             key: 'unclaimed-' + task.id,
             title: task.subject,
           }, [
             h('span', { className: 'tp-icon tp-status-icon tp-icon-idle', key: 'icon', 'aria-hidden': 'true' }, '○'),
             h('span', { className: 'tp-task-id', key: 'id' }, task.id),
             h('span', { className: 'tp-text', key: 'text' }, task.subject),
+            state === undefined ? null : h('span', {
+              className: 'tp-task-state tp-task-state-' + state.state,
+              key: 'state',
+              'data-task-state': state.state,
+              title: stateText,
+            }, stateText),
           ]))
         }
         // X12：按钮行（与子代理行同款原生 <button type="button">，Tab 可聚焦）。
@@ -8979,6 +9309,13 @@ window.__ModuleLoader__.load({
       // turnOutline 是 strictly increasing by turn，变小只可能是日志/投影回退。
       // 读不到（旧宿主 / 该投影未注册）→ undefined = 无信号，回滚层整体静默。
       const turnOutlineProjection = useProjection('turnOutline')
+      // hook 1g（U3 / Issue#2）：本插件自有 summary 投影 subagentTeamFacts —— 共享任务
+      // facts（契约键 teamPreflightUnclaimed = 未认领老化 {warnMs, since}）。由 U1 在
+      // lib/notice.mjs 定义、lib/index.js 装配；summary:true → 投影通道与摘要通道都能读。
+      // 无条件调用（Rules of Hooks）：旧宿主 / 未注册 → undefined → 三态优雅降级。
+      // 【变更 U3】投影调用 +1（追加在 turnOutline 之后，前序 6 个投影顺序不变）：
+      //   hook 数 13 → 14（test-client 7h-1/7h-4 需随本变更 +1 / 追加末位）。
+      const teamFactsProjection = useProjection('subagentTeamFacts')
       // hook 2：官方 useSessions —— 子代理运行状态（SessionSummary.subagentTiming）。
       // 必须无条件调用（Rules of Hooks）：旧宿主没有它时由 useNoSessions 占一个槽。
       const useSessions = resolveSessionsHook(props)
@@ -9010,6 +9347,7 @@ window.__ModuleLoader__.load({
         ? forcedNow
         : useNow(expandedState === true)
       return { todos, team, catalog, roundEpochProjection, ledgerProjection, turnOutlineProjection,
+        teamFactsProjection,
         summaries, statuses, expandedState, toggleExpanded, closeExpanded,
         unclaimedExpanded, toggleUnclaimedExpanded, reactId, now }
     }
@@ -9301,6 +9639,16 @@ window.__ModuleLoader__.load({
       const expanded = expandedState
       // 收起态不再展示"当前任务"，故无需计算 current
 
+      // ── U3（Issue#2）共享任务三态的两块原料（纯展示，只读）──────────
+      // ① 未认领老化事实：契约键 teamPreflightUnclaimed（U1 写，经其自有 summary 投影
+      //    subagentTeamFacts 送达）。主通道 useProjection('subagentTeamFacts')（hook 1g），
+      //    摘要通道 selfSummary.projectionValues.subagentTeamFacts 兜底（summary:true 两路都到）。
+      //    缺失 / 形状不符 → null → 面板只显示「未认领」、不带时长、不升级「认领超时」。
+      // ② owner 已结束集合：与 agent 行渲染同源（isRunning / statusReadableOf / 台账确切收场），
+      //    用于把「仍 in_progress 但 owner 行已 ended」的任务标成「待收尾」。
+      const unclaimedAging = teamPreflightAgingOf(hooks.ledgerProjection, plan.selfSummary, hooks.teamFactsProjection)
+      const endedOwnerIds = endedAgentIdsOf(displayAgents, hooks.summaries, hooks.statuses, ledgerStatus)
+
       // ── 唯一 anchor 名：触发器与浮层共用 ──────────────
       //
       // 官方模型选择器 / 子代理切换器都用这套 CSS Anchor Positioning：
@@ -9316,7 +9664,8 @@ window.__ModuleLoader__.load({
         roundMode, agentsTitle, sharedTitle, projectable, shown, stale, planStats, done, expanded, now,
         anchorStyle, displayAgents, displayTasks, unclaimedTasks, unclaimedExpanded: hooks.unclaimedExpanded,
         toggleUnclaimedExpanded: hooks.toggleUnclaimedExpanded, toggleExpanded: hooks.toggleExpanded,
-        rewindIds, ledgerFacts, ledgerStatus, summaries, statuses, props }
+        rewindIds, ledgerFacts, ledgerStatus, summaries, statuses, props,
+        unclaimedAging, endedOwnerIds }
     }
 
     /** 进度面板：收起态触发器（纯渲染）。 */
@@ -9400,7 +9749,8 @@ window.__ModuleLoader__.load({
     function renderProgressMenu(model) {
       const { agentStats, done, anchorStyle, displayAgents, displayTasks, props, roundMode, summaries,
         agentsTitle, now, rewindIds, ledgerStatus, statuses, sharedTitle, unclaimedTasks,
-        unclaimedExpanded, toggleUnclaimedExpanded, ledgerFacts, shown, stale, planStats } = model
+        unclaimedExpanded, toggleUnclaimedExpanded, ledgerFacts, shown, stale, planStats,
+        unclaimedAging, endedOwnerIds } = model
       // 展开态：浮层 portal 到 body，锚定在触发器右下方。
       // 分节顺序固定：当前/最近派遣 → 共享任务 → 本轮计划。W6：三节常驻，
       // 每节独立判断 —— 有内容正常显示，空节显示标题 + 一行灰字空状态。
@@ -9424,7 +9774,10 @@ window.__ModuleLoader__.load({
         ]),
       ]
       menuChildren.push(renderAgentsSection(displayAgents, displayTasks, props, roundMode, summaries, agentsTitle, now, rewindIds, ledgerStatus, statuses))
-      menuChildren.push(renderSharedTasksSection(displayTasks, roundMode, sharedTitle, unclaimedTasks, unclaimedExpanded === true, toggleUnclaimedExpanded, ledgerFacts, ledgerStatus, agentStats.orphanIds))
+      // U3（Issue#2）：三态判定原料随渲染下传（now / 未认领老化 facts / owner 已结束集合）。
+      menuChildren.push(renderSharedTasksSection(displayTasks, roundMode, sharedTitle, unclaimedTasks,
+        unclaimedExpanded === true, toggleUnclaimedExpanded, ledgerFacts, ledgerStatus, agentStats.orphanIds,
+        { now, aging: unclaimedAging, endedOwnerIds }))
       // todos 口径只服务计划节：把计划统计传下去做 aria 摘要（不进入顶部汇总条）。
       menuChildren.push(renderPlanSection(shown, stale, planStats))
       return h('div', {
@@ -9628,6 +9981,17 @@ window.__ModuleLoader__.load({
         ledgerCompletedOf,
         ledgerPausedOf,
         taskHealthOf,
+        // U3（Issue#2）共享任务三态：契约键读取 / 三态判定 / 文案 / owner 已结束集合
+        teamPreflightAgingOf,
+        normalizeUnclaimedAging,
+        sharedTaskStateOf,
+        sharedTaskStateTextOf,
+        endedAgentIdsOf,
+        TEAM_PREFLIGHT_UNCLAIMED_KEY,
+        TEAM_FACTS_PROJECTION_KEY,
+        TASK_STATE_UNCLAIMED,
+        TASK_STATE_OVERDUE,
+        TASK_STATE_AWAITING_CLOSE,
         settleFactFromLedger,
         projectionTagOf,
         autoCutAllowedDiag,

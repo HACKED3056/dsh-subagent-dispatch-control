@@ -268,8 +268,8 @@
 - `ask:false` 纯咨询永不触发计划模式（更早分支已返回）；一次批准只放行一轮并发；
 - `lib/plan-gate.mjs` 纯内存、零 I/O、全入口 try/catch 静默；两个 Map 带 256 FIFO 上限，意图/批准 TTL 30 分钟；
 - **旧宿主无 `planMode` 服务**（返回 undefined 或缺 `get`/`set`）→ 三支全跳过，降级为改造前的旧确认卡路径（行为逐字不变）；
-- `installPlanGate` 的 disposer 并入 `index.js` 既有合并 effect；apply effect 计数契约（W4-26 后）：fakeCtx 6 / enabled:false 5 / 全服务 9，由 `scripts/effect-probe.mjs` 实测。
+- `installPlanGate` 的 disposer 并入 `index.js` 既有合并 effect；apply effect 计数契约（W4-26 后）：fakeCtx 6 / enabled:false 5 / 全服务 9，由开发态探针 `scripts/effect-probe.mjs` 实测（测试脚本不在发布包，见历史归档）。
 
 ### 测试
 
-`test-plan-gate.mjs`（**127** 断言）：§1 意图记录 / 覆盖 / 非法输入 / 过期 / reset、§2 计划路数解析（中文多式 / 英文 / 无 / 非正数 / 串行语义优先）、§3 批准写入与读后即焚、§4 installPlanGate 行为表（显式路数优先 / 无 intent 默认 1 / 非 exit_plan_mode 直通 / 无会话键不写 / disposer 摘除 / 显式 ≥2 真实解锁 gate.mjs 并发闸）、§5 种子文本、§6 批准语义（approved===true / isError / 取消作废旧批准 / 解析不到一律 1 / 串行收紧）、§7 todo-gate 回归。`test-integration.mjs` §11/§14 文件集断言 20 → 21（plan-gate.mjs 排序在 messages.mjs 后、projection.mjs 前）。
+`test-plan-gate.mjs`（**131** 断言，开发态套件；测试脚本不在发布包）：§1 意图记录 / 覆盖 / 非法输入 / 过期 / reset、§2 计划路数解析（中文多式 / 英文 / 无 / 非正数 / 串行语义优先）、§3 批准写入与读后即焚、§4 installPlanGate 行为表（显式路数优先 / 无 intent 默认 1 / 非 exit_plan_mode 直通 / 无会话键不写 / disposer 摘除 / 显式 ≥2 真实解锁 gate.mjs 并发闸）、§5 种子文本、§6 批准语义（approved===true / isError / 取消作废旧批准 / 解析不到一律 1 / 串行收紧）、§7 todo-gate 回归。`test-integration.mjs` §11/§14 文件集断言 20 → 21（plan-gate.mjs 排序在 messages.mjs 后、projection.mjs 前）。

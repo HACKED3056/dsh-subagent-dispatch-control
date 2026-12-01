@@ -220,12 +220,14 @@ const z = typeof zImport === 'function' && typeof zImport.object === 'function'
 
 ## 五、复现检查
 
+> **测试脚本不在发布包**：以下套件只存在于开发态（`test/`、`scripts/` 不在 `files[]`，1.1.0 起仓库也不再跟踪；开发时从 `历史归档-测试脚本-*.zip` 恢复），故不再给可直接执行的 `node test/...` 命令。
+
 ```sh
 # 单元测试（纯函数逻辑）
-cd ~/.dsh/plugins/dsh-team-preflight && node test/test.mjs
+cd ~/.dsh/plugins/dsh-team-preflight && test/test.mjs
 
 # 集成测试（含投影契约、client inject 扫描）
-cd ~/.dsh/plugins/dsh-team-preflight && node test/test-integration.mjs
+cd ~/.dsh/plugins/dsh-team-preflight && test/test-integration.mjs
 
 # 官方 ENTRY 检查
 npx -y dsh-standards@1.6.12 check <plugin-dir> \

@@ -6,7 +6,7 @@
 
 ## 单包：徽标 + 派发管控（【变更 2026-11-29 63-合并】）
 
-自 2026-11-29 起本仓库是**单包** `dsh-subagent-dispatch-control`（v1.0.0），把原先两个配套插件并进同一个 loader 条目：
+自 2026-11-29 起本仓库是**单包** `dsh-subagent-dispatch-control`（v1.1.0），把原先两个配套插件并进同一个 loader 条目：
 
 | 原插件 | 现在在哪 | 用户可见面 |
 |---|---|---|
@@ -762,27 +762,20 @@ Team 模式：未开启 → 并发仍可行，但各自独立、无任务板依�
 - **去重表是进程内状态**。重启后清空，会多发一条提示（无害）。
   A/B/A 振荡时每轮都会追加。
 
-## 自测
+## 自测（开发态）
 
-```bash
-# 21 个常规套件全部纳入 npm 矩阵（W7-002：02 的 19 + 徽标 2），每个套件也有独立入口 test:<名字>：
-npm run test:fast        # 21 个常规套件 + scripts/effect-probe.mjs（effect 计数三档 6/5/9）
-npm run test:dispatch    # 只跑 /dispatch 会话命令套件（test-command-dispatch.mjs）
-npm run test:mutation    # 变异测试（36 个变异 × 21 套件；四条件：基线绿/全抓/还原复跑绿/退出码 0）
-npm run test:all         # = test:fast && test:mutation（全量矩阵）
-npm run test:counts      # 实跑计数表（文档数字唯一来源，见下）
-npm run test:effects     # 只跑 effect 计数探针
-```
+> **测试脚本不在发布包**：1.1.0 起仓库不再跟踪 `test/` 与 `scripts/`，发布 manifest 也没有任何 `test:*` scripts（`npm test` / `npm run test:*` 不是有效入口）。开发时从 `历史归档-测试脚本-*.zip` 恢复 `test/`、`scripts/` 后直接 `node test/<套件>.mjs` 运行；测试一律把 `DSH_TP_HOME` 指向 `mktemp -d`，绝不写真实 `~/.dsh`。
 
-`npm test` 只跑 `node test/test.mjs`。历史抽取脚本 `scripts/extract-host-runtime.mjs` 已删除（测试 0 消费方；W6 工程类清理）。徽标两套件（`test:badge-client` / `test:badge-integration`，原 01-route-badge 的两套件迁入包内）也在 `test:fast` 矩阵里。
+常规套件 21 个（02 的 19 + 徽标 2），另有 `scripts/effect-probe.mjs`（effect 计数三档 6/5/9）与 `test-mutation.mjs`（36 个变异锚点；`--check-anchors` 只校验锚点）。历史抽取脚本 `scripts/extract-host-runtime.mjs` 已删除（测试 0 消费方；W6 工程类清理）。
+
 路由可服务性预检由官方 `preflightChildLlmRoute` 负责，插件不再自带预检模块。
 
-> **数字口径（W7-007）**：本 README 的数字全部来自 `node scripts/test-counts.mjs` 的实跑输出（每个套件独立 `mktemp` HOME，不写真实 `~/.dsh`），不再手写基线。最近一次实跑（2026-11-29 63-合并，node v24.21.0）：
+> **数字口径（W7-007）**：本 README 的数字全部来自 `node scripts/test-counts.mjs` 的实跑输出（每个套件独立 `mktemp` HOME，不写真实 `~/.dsh`），不再手写基线。最近一次实跑（2026-12-01 1.1.0，node v24.21.0）：
 
 | 套件 | 通过 | 失败 |
 |---|---:|---:|
-| `test.mjs` | 1752 | 0 |
-| `test-client.mjs` | 1499 | 0 |
+| `test.mjs` | 1832 | 0 |
+| `test-client.mjs` | 1563 | 0 |
 | `test-badge-client.mjs`（徽标，原 01） | 474 | 0 |
 | `test-badge-integration.mjs`（徽标 Host，原 01） | 86 | 0 |
 | `test-integration.mjs` | 388 | 0 |
@@ -793,7 +786,7 @@ npm run test:effects     # 只跑 effect 计数探针
 | `test-agent-error.mjs` | 46 | 0 |
 | `test-badge-sync.mjs` | 65 | 0 |
 | `test-concurrency-count.mjs` | 87 | 0 |
-| `test-plan-gate.mjs` | 127 | 0 |
+| `test-plan-gate.mjs` | 131 | 0 |
 | `test-resume.mjs` | 56 | 0 |
 | `test-tier-card.mjs` | 61 | 0 |
 | `test-tier-command.mjs` | 82 | 0 |
@@ -801,13 +794,13 @@ npm run test:effects     # 只跑 effect 计数探针
 | `test-tier-inject.mjs` | 39 | 0 |
 | `test-tier-ledger.mjs` | 57 | 0 |
 | `test-tier-policy.mjs` | 57 | 0 |
-| `test-command-dispatch.mjs`（v1.0.0 /dispatch） | 38 | 0 |
-| **包内 21 套件合计** | **5045** | **0** |
-| 01 参照源 `test-client` / `test-integration`（兄弟目录存在时跑） | 474 / 86 | 0 |> 计数会随版本增删用例漂移；引用前请重跑 `npm run test:counts`。
+| `test-command-dispatch.mjs`（/dispatch） | 41 | 0 |
+| **包内 21 套件合计** | **5196** | **0** |
+| 01 参照源 `test-client` / `test-integration`（兄弟目录存在时跑） | 474 / 86 | 0 |> 计数会随版本增删用例漂移；引用前请重跑开发态 `scripts/test-counts.mjs`。
 
 ### 单元测试覆盖
 
-> **组号只是代表性索引，不是全量清单。** 权威的分组与断言数一律以 `node test/test.mjs` 的实际输出为准（当前含 [1]–[69] 区块；W7-016 已把重复节号改为唯一后缀：[25b]/[26b]/[41b]，[65]/[66] 按物理顺序重排）；本表不为覆盖完整性背书，条数以 `npm run test:counts` 为准。
+> **组号只是代表性索引，不是全量清单。** 权威的分组与断言数一律以开发态 `test/test.mjs` 的实际输出为准（当前含 [1]–[69] 区块；W7-016 已把重复节号改为唯一后缀：[25b]/[26b]/[41b]，[65]/[66] 按物理顺序重排）；本表不为覆盖完整性背书，条数以开发态 `scripts/test-counts.mjs` 为准。
 
 | 组 | 内容 |
 |---|---|

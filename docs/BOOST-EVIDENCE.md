@@ -2,6 +2,8 @@
 
 > ⚠️ 本文件为 2026-11-19 快照，可能与当前实现不一致；引用前请以代码与实跑测试为准。
 
+> **测试脚本不在发布包**：本文件出现的套件（`test/`、`scripts/`）只存在于开发态；发布包 `files[]` 不含它们，1.1.0 起仓库也不再跟踪（开发时从 `历史归档-测试脚本-*.zip` 恢复）。下文只保留「套件名 + 断言名」，不再给可直接执行的 `node test/...` 命令。
+
 > 文档性质：**逐实践静态证据清单 + 可复现验证方法**，不是 BOOST 评级、不是认证、不是市场准入。
 > 生成日期：2026-11-19
 > 被测对象：`dsh-team-preflight@1.1.0`（本文件是 2026-11-19 的 **1.1.0 历史快照**；当前交付版为 `@1.4.0`，见 `package.json:3`）
@@ -30,13 +32,13 @@ LEV-1..LEV-8 = not-measured
 
 | LEV | 实践（boost.md:14-23） | 本插件使用情况 | 最强静态证据 | 如何验证 | 测量状态 |
 |---|---|---|---|---|---|
-| LEV-1 | reversible effects（effects） | **部分**：`ctx.effect`（1.1.0 时 2 处；⚠ v1.4.0 为 7 处，见 §12.2），1 处有 label，1 处无 label | `lib/projection.mjs:283-287`（labelled cleanup）；`lib/services.mjs:128-135`（unlabelled prompt section） | `node test/test-functional.mjs` F14（7 条断言）；`grep -n "ctx.effect" lib/*.mjs` | `not-measured` |
-| LEV-2 | waiting correctly（inject/get） | **是** | `lib/index.js:33` `export const inject = ['tools']`；可选服务全部 `ctx.get?.()`（见 §3） | `node test/test-integration.mjs` §11；`grep -rn "ctx\.[A-Za-z]" lib/` | `not-measured` |
+| LEV-1 | reversible effects（effects） | **部分**：`ctx.effect`（1.1.0 时 2 处；⚠ v1.4.0 为 7 处，见 §12.2），1 处有 label，1 处无 label | `lib/projection.mjs:283-287`（labelled cleanup）；`lib/services.mjs:128-135`（unlabelled prompt section） | `test/test-functional.mjs` F14（7 条断言）；`grep -n "ctx.effect" lib/*.mjs` | `not-measured` |
+| LEV-2 | waiting correctly（inject/get） | **是** | `lib/index.js:33` `export const inject = ['tools']`；可选服务全部 `ctx.get?.()`（见 §3） | `test/test-integration.mjs` §11；`grep -rn "ctx\.[A-Za-z]" lib/` | `not-measured` |
 | LEV-3 | hot configuration（volatile config） | **否（不适用）**：无 Config/schema/volatile 字段 | `grep -rn "export const Config\|export const schema\|volatile" lib/ package.json` 无输出 | 同上；没有可测的热配置 | `not-measured`（不适用） |
-| LEV-4 | event discipline（event modes） | **是** | `lib/inject.mjs:111`（tools/execute + 唯一 `return next()` 在 :171）；`lib/notice.mjs:77-78`（tools/post-execute + `await next()`）；`lib/notice.mjs:303`（tools/result 观察者） | `node test/test.mjs` [11]（next 只调用一次）；`node test/test-functional.mjs` F11/F12 | `not-measured` |
-| LEV-5 | seams and isolation（seams） | **是** | `lib/tools.mjs:288` `ctx.get?.('userQuestions')`；`lib/services.mjs:66` `ctx.get?.('settings')`；纯模块无 `ctx`/`import`（§5） | `node test/test-integration.mjs` §11（`preflight 无未声明服务的直接访问`）；`grep -rn "^import" lib/*.mjs` | `not-measured` |
-| LEV-6 | stable prefix / assembly（stable prompt prefixes） | **是（静态）** | `lib/tools.mjs:105-127`、`:178-206` 静态 tool schema；`lib/services.mjs:128-135` 固定系统提示段 | `node test/test.mjs` [26]（6 条断言）；`grep -n "tool:suggest_concurrency" lib/services.mjs` | `not-measured`（无 prompt token/cache 测量） |
-| LEV-7 | bounded parallel / long work（bounded parallel/jobs） | **部分**：不自行并行/长任务；通过 `isConcurrencySafe` 参与宿主调度 | `lib/tools.mjs:136`（只读工具可并发）、`:213`（`ask:false` 才可并发）；`grep -nE "Promise.all\|setTimeout\|setInterval\|child_process" lib/*` **1.1.0 时**无输出（⚠ v1.4.0 有命中，见 §12.1） | `node test/test.mjs` [19]（默认 false / ask:false true）；`node test/test-functional.mjs` F15 | `not-measured`（无 job/取消可测） |
+| LEV-4 | event discipline（event modes） | **是** | `lib/inject.mjs:111`（tools/execute + 唯一 `return next()` 在 :171）；`lib/notice.mjs:77-78`（tools/post-execute + `await next()`）；`lib/notice.mjs:303`（tools/result 观察者） | `test/test.mjs` [11]（next 只调用一次）；`test/test-functional.mjs` F11/F12 | `not-measured` |
+| LEV-5 | seams and isolation（seams） | **是** | `lib/tools.mjs:288` `ctx.get?.('userQuestions')`；`lib/services.mjs:66` `ctx.get?.('settings')`；纯模块无 `ctx`/`import`（§5） | `test/test-integration.mjs` §11（`preflight 无未声明服务的直接访问`）；`grep -rn "^import" lib/*.mjs` | `not-measured` |
+| LEV-6 | stable prefix / assembly（stable prompt prefixes） | **是（静态）** | `lib/tools.mjs:105-127`、`:178-206` 静态 tool schema；`lib/services.mjs:128-135` 固定系统提示段 | `test/test.mjs` [26]（6 条断言）；`grep -n "tool:suggest_concurrency" lib/services.mjs` | `not-measured`（无 prompt token/cache 测量） |
+| LEV-7 | bounded parallel / long work（bounded parallel/jobs） | **部分**：不自行并行/长任务；通过 `isConcurrencySafe` 参与宿主调度 | `lib/tools.mjs:136`（只读工具可并发）、`:213`（`ask:false` 才可并发）；`grep -nE "Promise.all\|setTimeout\|setInterval\|child_process" lib/*` **1.1.0 时**无输出（⚠ v1.4.0 有命中，见 §12.1） | `test/test.mjs` [19]（默认 false / ask:false true）；`test/test-functional.mjs` F15 | `not-measured`（无 job/取消可测） |
 | LEV-8 | composition / evidence cards（composition） | **部分**：单插件 manifest，无 bundle patch/preset；本文件不是十三字段卡 | `package.json:30-37`（`dsh.kind=plugin`，无 `bundle`）；`package.json:13-17`（files 仅 lib/README/LICENSE——**1.1.0 时点口径**；v1.4.1 实为 lib/client.js/README.md/LICENSE，包根另有 cordis.patch.yml，见 §9 订正） | `cat package.json`；`npx -y -p dsh-standards@1.6.12 dsh-levels . --format json` | `not-measured` |
 
 ## 2. LEV-1 reversible effects
@@ -52,7 +54,7 @@ LEV-1..LEV-8 = not-measured
 如何验证：
 
 ```sh
-node test/test-functional.mjs   # F14 卸载清理：ctx.effect cleanup 后 dispose 恰好 1 次（7 条断言）
+test/test-functional.mjs   # F14 卸载清理：ctx.effect cleanup 后 dispose 恰好 1 次（7 条断言）
 grep -n "ctx.effect" lib/*.mjs
 grep -nE "setTimeout|setInterval|child_process|spawn" lib/*.mjs lib/*.js || true
 ```
@@ -75,8 +77,8 @@ F14 的断言包括：apply 级 `state.effects.length === 6`（W4-26 后：投�
 如何验证：
 
 ```sh
-node test/test-integration.mjs   # §11：preflight 的 inject 声明可解析 / 声明了 tools / 无未声明服务的直接访问
-node test/test.mjs               # [27] P1-2：读路径不注册（工具执行期零状态变更）
+test/test-integration.mjs   # §11：preflight 的 inject 声明可解析 / 声明了 tools / 无未声明服务的直接访问
+test/test.mjs               # [27] P1-2：读路径不注册（工具执行期零状态变更）
 grep -rn "ctx\.[A-Za-z]" lib/*.mjs lib/*.js
 ```
 
@@ -117,8 +119,8 @@ node -e "const p=require('./package.json'); console.log(Object.keys(p))"
 如何验证：
 
 ```sh
-node test/test.mjs               # [11] 审计回归：next() 只调用一次（P1-2）（test.mjs:626）
-node test/test-functional.mjs   # F11 post-execute 提示 / F12 tools/result 路由标记
+test/test.mjs               # [11] 审计回归：next() 只调用一次（P1-2）（test.mjs:626）
+test/test-functional.mjs   # F11 post-execute 提示 / F12 tools/result 路由标记
 grep -n "ctx.on(" lib/*.mjs
 ```
 
@@ -139,9 +141,9 @@ grep -n "ctx.on(" lib/*.mjs
 如何验证：
 
 ```sh
-node test/test-integration.mjs   # §11 扫描 lib/ 全部源文件的 ctx.X 直接访问（精确 10 个源文件的断言见 §14）
+test/test-integration.mjs   # §11 扫描 lib/ 全部源文件的 ctx.X 直接访问（精确 10 个源文件的断言见 §14）
 grep -n "^import" lib/*.mjs
-node test/test.mjs               # 纯函数/单测
+test/test.mjs               # 纯函数/单测
 ```
 
 **测量状态：`not-measured`。** 没有隔离/多实例/每 agent 上下文的宿主测量；这里的“seam”是静态导入面判断。
@@ -160,7 +162,7 @@ node test/test.mjs               # 纯函数/单测
 如何验证：
 
 ```sh
-node test/test.mjs               # [26b] 系统提示引导：并发前先问用户（W7-016 重编号；按符号检索，不写行号）
+test/test.mjs               # [26b] 系统提示引导：并发前先问用户（W7-016 重编号；按符号检索，不写行号）
 grep -n "tool:suggest_concurrency" lib/services.mjs
 grep -n "description:" lib/tools.mjs
 ```
@@ -180,8 +182,8 @@ grep -n "description:" lib/tools.mjs
 如何验证：
 
 ```sh
-node test/test.mjs               # [19] 并发建议工具：四维评分与决策（test.mjs:775-784：默认 false / ask:false true）
-node test/test-functional.mjs   # F15 10 路并发 check_subagent_selection 结果一致且只注册 1 次
+test/test.mjs               # [19] 并发建议工具：四维评分与决策（test.mjs:775-784：默认 false / ask:false true）
+test/test-functional.mjs   # F15 10 路并发 check_subagent_selection 结果一致且只注册 1 次
 grep -nE "Promise.all|setTimeout|setInterval|child_process|spawn" lib/*.mjs lib/*.js || true
 ```
 
@@ -219,7 +221,7 @@ npx -y -p dsh-standards@1.6.12 dsh-levels . --format json   # boost.state = not-
 | `injectedExecutions` | `lib/inject.mjs:86` | `WeakSet<exec>` | 每个 exec 一个标记 | exec 被回收 |
 | `lastSnapshotBySession` | `lib/notice.mjs:24` | `WeakMap<session, string>` | 每个会话一个字符串 | 失败委派时 `delete`（`:117`）；会话对象回收即回收；注释 `:17-23` 说明用 WeakMap 防止 session id 字符串 Map 无界增长 |
 
-验证：`grep -n "WeakMap\|WeakSet" lib/*.mjs`；`node test/test-integration.mjs` §13（同 session 多路并发不串，见 README 集成覆盖表第 13 行）与 `node test/test-functional.mjs` F15（10 路并发一致、只注册一次）。
+验证：`grep -n "WeakMap\|WeakSet" lib/*.mjs`；`test/test-integration.mjs` §13（同 session 多路并发不串，见 README 集成覆盖表第 13 行）与 `test/test-functional.mjs` F15（10 路并发一致、只注册一次）。
 
 ## 11. 结论
 

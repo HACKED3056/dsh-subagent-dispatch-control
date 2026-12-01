@@ -247,16 +247,15 @@ if (existing.def.stateVersion !== erased.stateVersion) {
 ## 七、验证方式
 
 ```bash
-# 客户端行为测试（React/ModuleLoader 替身；本插件没有 test.mjs）
-cd <plugin-dir> && node test/test-client.mjs
-
-# Host 集成测试（mock ctx + 真实 vendor schema，覆盖注册 / dispose / wire 守卫）
+# 客户端行为测试（React/ModuleLoader 替身）与 Host 集成测试都是**开发态套件**：
+#   test/test-client.mjs / test/test-integration.mjs
+# 1.1.0 起测试脚本不在发布包（files[] 不含 test/、scripts/，仓库也不再跟踪；
+# 开发时从历史归档恢复），发布 manifest 无 scripts，npm test / npm run test:* 不是有效入口。
+# 恢复后在插件目录直接运行：
+node test/test-client.mjs
 node test/test-integration.mjs
 
-# 两个套件一起跑（package.json 里已声明 scripts，W7-002）
-npm test
-
-# 契约检查
+# 契约检查（官方 ENTRY 检查，可独立运行）
 npx dsh-standards check <plugin-dir> --scope entry --entry-claim static
 ```
 
