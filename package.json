@@ -1,6 +1,6 @@
 {
   "name": "dsh-subagent-dispatch-control",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "单包子代理派发管控：会话头部子代理路由徽标（order 11）+ 常驻动画进度面板（order 12），并发建议与用户确认（suggest_concurrency）、硬叫停（send_interrupt）、共享任务/轮次进度与磁盘台账。合并自 01-route-badge v1.3.1 + 02-team-preflight v1.4.3。",
   "license": "MIT",
   "type": "module",
@@ -56,5 +56,13 @@
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HACKED3056/dsh-subagent-dispatch-control.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HACKED3056/dsh-subagent-dispatch-control/issues"
+  },
+  "homepage": "https://github.com/HACKED3056/dsh-subagent-dispatch-control#readme"
 }

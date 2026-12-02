@@ -3669,7 +3669,7 @@ window.__ModuleLoader__.load({
      * 核对「宿主是否真的加载了新 bundle」。旧值 'v7-segments' 自 2026-11-28
      * 的 latestDispatch / orphan / errorAt 合入后已不代表当前构建。
      */
-    const CLIENT_REV = 'v1.1.0'
+    const CLIENT_REV = 'v1.1.1'
     // 展示上限已取消：菜单改为**全部显示 + 滚动**（用户反馈「不显示完全的，或者没有滚动条的」）。
     // W5-P3-01：MAX_VISIBLE 死常量已删（全插件含 test*.mjs 0 引用；旧注释「保留为向后兼容旧测试」不实）。
     // 不要重新引入常量裁剪 —— 上限由菜单 max-height + overflow-y 滚动承担。
