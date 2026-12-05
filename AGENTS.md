@@ -20,6 +20,11 @@
 - 主模型起任何后台 job 前自问：「这活能否下放？」——能，派；不能（合并/秒级查询），做。
 - 变异测试全量 ≈ 25-30 分钟：**一律派工位起 job、收结果、解读日志**。
 
+### 派发工具选择纪律（2026-12-06 路由偏离审计新增，违反即返工）
+- 派发实现工位一律用标准 `subagent` 工具，并**显式传 provider/model/reasoning_effort**（与计划书声明逐字一致）。
+- 禁用 `subagent_glm` 派发实现工位：该实例路由固化 glm-5.3-flash 且参数不可覆盖（schema 无 provider/model 字段）——误用会导致实际档位偏离计划档（2026-12-06 M1 三工位实测翻车，审计见 reports/route-deviation-audit.md）。
+- 派发后第一动作：核对回执「本次派发模型档」行与计划书声明一致；不一致立即 send_interrupt 叫停重派。
+
 ### 派发纪律（既有）
 - 多路派发先弹并发卡确认（suggest_concurrency）。
 - 每路写域互斥；worker prompt 第一条写明领取 task-XXX（claim），完成 complete。
