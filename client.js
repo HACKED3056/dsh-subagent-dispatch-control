@@ -3906,6 +3906,8 @@ window.__ModuleLoader__.load({
 .tp-agent-primary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tp-agent-secondary{margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#888);font-size:10px;line-height:13px}
 .tp-agent-metrics{flex:none;margin-left:6px;color:var(--dsw-alias-label-tertiary,#888);font-size:10px;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Issue#6 B0+：子代理行实际模型档（provider/model · effort，行内小字；无 facts 时不渲染） */
+.tp-agent-route{flex:none;margin-left:6px;color:var(--dsw-alias-label-caption,#999);font-size:10px;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 收起态：运行中的子代理数（可选增强，无运行中时不渲染）。 */
 .tp-running{flex:none;color:var(--dsw-alias-state-business-primary,#4a8cff);font-size:10px;line-height:16px;white-space:nowrap}
 /* NEW-6：收起态「N 已暂停」角标（warning token，与 ⏹ / .tp-icon-aborted 同色系）。
@@ -8628,7 +8630,7 @@ window.__ModuleLoader__.load({
      *   「报错/已完成/已结束」确切收场；② agentMetricsOf 的 endedAt/createdAt/errorAt →
      *   台账固定时长（active 残留不再无限走字）。缺省 undefined = 台账不可读，旧行为。
      */
-    function renderAgentsSection(agents, tasks, props, roundMode, summaries, title, now, rewindIds, ledgerStatus, statuses) {
+    function renderAgentsSection(agents, tasks, props, roundMode, summaries, title, now, rewindIds, ledgerStatus, statuses, spawnRoutes) {
       const lastRound = roundMode === 'last'
       const rows = agents.length === 0
         ? [renderEmptyRow(EMPTY_AGENTS_TEXT)]
@@ -8666,6 +8668,15 @@ window.__ModuleLoader__.load({
               : ''
             const primaryLabel = label !== '' ? label : (summaryTitle !== '' ? summaryTitle : name)
             const external = agent.mode === 'external'
+            // Issue#6 B0+：本行**实际**模型档（facts 按 childId 索引）。
+            // 缺条目 / 脏值 → ''（行上不显示；旧宿主 / 旧运行行零回归）。
+            // 显示格式与宿主回执同一口径：provider/model · effort=…（无 effort → 默认（未指定））。
+            const spawnRouteText = formatSpawnRouteFact(
+              spawnRoutes !== null && spawnRoutes !== undefined
+                && typeof spawnRoutes === 'object' && !Array.isArray(spawnRoutes)
+                ? spawnRoutes[agent.id]
+                : undefined,
+            )
             // X9：图标颜色 class —— running=蓝 / done=绿 / idle=灰。external 静态行不套色。
             const iconClassName = external ? 'tp-icon' : 'tp-icon ' + state.iconClass
             const children = [
@@ -8679,6 +8690,10 @@ window.__ModuleLoader__.load({
               }
               if (rewound) {
                 children.push(h('span', { className: 'tp-agent-rewind-badge', key: 'rewind' }, REWIND_BADGE_TEXT))
+              }
+              // Issue#6 B0+：external 行同样带模型档（有 facts 才渲染）。
+              if (spawnRouteText !== '') {
+                children.push(h('span', { className: 'tp-agent-route', key: 'route' }, '模型档 ' + spawnRouteText))
               }
             } else {
               // 双行结构：主标签 / 副标签（name · 模式角标）。
@@ -8699,6 +8714,11 @@ window.__ModuleLoader__.load({
                 }, secondaryParts.join(' · ')))
               }
               children.push(h('div', { className: 'tp-agent-content', key: 'content' }, contentChildren))
+              // Issue#6 B0+：模型档（行内可见，不依赖 title 悬浮；无 facts 不渲染）。
+              // 用户需求（issue #6）：spawn 成功回执与面板行都要能看出这一路跑在哪个模型 / 思考强度上。
+              if (spawnRouteText !== '') {
+                children.push(h('span', { className: 'tp-agent-route', key: 'route' }, '模型档 ' + spawnRouteText))
+              }
               // 右侧指标：tokens · duration（都缺失则不显示）。
               // X17：台账 endedAt/createdAt → 固定时长；stale → 冻结到最后活动时刻。
               // v13：errorAt → 固定到报错时刻（优先于 endedAt）。
@@ -8734,6 +8754,8 @@ window.__ModuleLoader__.load({
               'data-round': lastRound ? 'last' : 'current',
               // RW：回滚前批次（true 时行尾带「（回滚前批次）」徽标）。
               'data-agent-rewind': rewound ? 'true' : 'false',
+              // Issue#6 B0+：实际模型档文本透出（测试 / 诊断钩子；无 facts 时不出现该属性）。
+              ...(spawnRouteText === '' ? {} : { 'data-agent-route': spawnRouteText }),
               key: agent.id,
             }
             const pastClass = lastRound ? ' tp-agent-row-past' : ''
@@ -10197,6 +10219,10 @@ window.__ModuleLoader__.load({
         endedAgentIdsOf,
         TEAM_PREFLIGHT_UNCLAIMED_KEY,
         TEAM_FACTS_PROJECTION_KEY,
+        // Issue#6 B0+：派发实际模型档 facts 适配器 / 格式化 / 契约键（测试钩子）
+        TEAM_PREFLIGHT_SPAWN_ROUTES_KEY,
+        spawnRoutesFactsOf,
+        formatSpawnRouteFact,
         TASK_STATE_UNCLAIMED,
         TASK_STATE_OVERDUE,
         TASK_STATE_AWAITING_CLOSE,

@@ -294,7 +294,8 @@ list_subagent_models： 已注册 ✓
    planMode 服务**——批准是 plan-gate 自有内存事实；
 1. **首次调用（无计划批准、未在计划模式）**：记录计划意图（含推荐路数，
    `notePlanIntent`），置 `planMode.set(agent, true)` 进入官方计划模式，返回引导文案
-   「已进入计划模式：请先与用户确定计划（目标 / 拆分 / 每路写入范围 / 验收），
+   「已进入计划模式：请先与用户确定计划（目标 / 拆分 / 每路执行者 / 每路写入范围 / 验收），
+   其中「每路执行者」须同时写明**每路模型档**（provider/model/effort；未写明按 tier 绑定档执行），
    用 `exit_plan_mode` 提交审核」；
 2. **提交计划**：模型调官方 `exit_plan_mode` 工具提交，官方弹 Plan review 卡；
    `installPlanGate`（`lib/index.js` 接线，`tools/execute` 瀑布监听）在提交成功后
@@ -325,13 +326,18 @@ signal)`（`commands` 来自 `ctx.get('commands')`，plan 命令在隔离组内�
 模式却不知道「要计划什么 / 建议拆几路」。因此判定顺序再修正为：**commands 服务可用
 时优先**走命令入口（见下），planMode 服务降为**没有 commands 时的 legacy 兜底**
 （行为原样保留，回执仍带「预计 N 路」）。命令行由 `planSeedLineOf`（`lib/tools.mjs`
-导出纯函数，test-plan-gate §5g 直测同源）构造，四段：
+导出纯函数，test-plan-gate §5g 直测同源）构造，五段：
 
 - **原任务**：`oneLine(task)`（多行压单行）；为空时占位「（用户未提供任务描述）」；
 - **并发建议**：`并发建议：N 路`（推荐 ≥2 时）或 `并发建议：串行（1 路）`——
   N 取 `display.recConcurrency`（偏好叠加后的推荐路数，卡片 / 报告 / 闸单一真相源）；
 - **依据**（有则拼上，没有省略）：`推导：{brief0.derivation}；判定依据：{brief0.basisBrief}`；
 - **结尾固定句**：`请在计划中明确拆分（每路任务/写入范围）与验收标准。`
+- **执行者契约句**（【变更 2026-12-05 Issue#6 A0 / 第二批 A0+】无条件固定追加）：
+  `计划正文须写明每路执行者（worker 或 lead 亲做）及模型档（provider/model/effort）；未写明的路按 tier 绑定档执行；lead 亲做仅限并发卡审批、跨工位冲突仲裁、合并部署、单行仲裁修复四类，超出须写明理由。`
+  ——即计划必须写 who（不只是 what）**与 with what（每路模型档）**，lead 亲做收敛到四类白名单；
+  未写明模型档的路按 tier 绑定档执行（tier 绑定档 = `/tier` 或徽标「深度思考代理模型」写下的档位路由）；
+  文案单一源 = `lib/tools.mjs` 的 `PLAN_EXECUTOR_CONTRACT`；领取纪律句（可选）仍在最末固定尾位。
 
 整段 oneLine 化并最多 **2000 码点**（`PLAN_SEED_MAX_CHARS`，超长按码点截断、
 不劈代理对、不加省略号），随 `'/plan ' + 种子` 一起传给 `commands.execute`。
