@@ -4896,6 +4896,38 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Issue#4 提醒收件箱 facts 容错适配器（与 teamPreflightAgingOf 同款纪律）：
+     * 读取投影 view / 摘要 projectionValues 里的 teamPreflightInbox 键，返回
+     * { backlog, silenced } | null。形状不符 → null（面板静默不显示角标）。
+     * @param {unknown} teamFactsProjection useProjection('subagentTeamFacts') 的值
+     * @param {unknown} selfSummary 本会话 SessionSummary
+     */
+    function inboxFactsOf(teamFactsProjection, selfSummary) {
+      const normalize = (carrier) => {
+        if (carrier === null || typeof carrier !== 'object' || Array.isArray(carrier)) return null
+        const inbox = carrier.teamPreflightInbox
+        if (inbox === null || typeof inbox !== 'object' || Array.isArray(inbox)) return null
+        const backlog = inbox.backlog
+        const silenced = inbox.silenced
+        if (typeof backlog !== 'number' || !Number.isInteger(backlog) || backlog < 0) return null
+        if (typeof silenced !== 'number' || !Number.isInteger(silenced) || silenced < 0) return null
+        return { backlog, silenced }
+      }
+      try {
+        const fromProjection = normalize(teamFactsProjection)
+        if (fromProjection !== null) return fromProjection
+        const projectionValues = selfSummary !== null && selfSummary !== undefined
+          && typeof selfSummary === 'object' && !Array.isArray(selfSummary)
+          ? selfSummary.projectionValues
+          : undefined
+        if (projectionValues === null || typeof projectionValues !== 'object' || Array.isArray(projectionValues)) return null
+        const fromSummary = normalize(projectionValues[TEAM_FACTS_PROJECTION_KEY])
+        if (fromSummary !== null) return fromSummary
+        return normalize(projectionValues)
+      } catch { return null }
+    }
+
+    /**
      * 共享任务行三态判定（U3 核心纯函数；U4 单测入口）。只读，绝不抛错。
      *
      * 判定顺序（互斥；都不命中 → undefined = 普通行，不标注）：
@@ -8750,11 +8782,26 @@ window.__ModuleLoader__.load({
       }
       // ── 组二：待领取（X10 新增；X12 起超出部分可展开/收起）──
       if (pendingList.length > 0) {
+        // Issue#4 提醒收件箱角标：积压（已投递未确认）> 0 才显示；达上限静默数并入提示
+        // 文案（title 悬浮可查）。inbox facts 缺失（旧宿主/旧投影）→ 不显示，零回归。
+        const inbox = stateContext.inbox
+        const inboxBadge = inbox !== null && inbox !== undefined && inbox.backlog > 0
+          ? h('span', {
+              className: 'tp-task-state tp-task-state-unclaimed',
+              key: 'inbox',
+              'data-inbox-backlog': inbox.backlog,
+              title: '提醒收件箱：' + inbox.backlog + ' 条已投递未确认'
+                + (inbox.silenced > 0 ? '（' + inbox.silenced + ' 条已达重投上限，静默等待状态变化）' : ''),
+            }, '提醒 ' + inbox.backlog)
+          : null
         rows.push(h('li', {
           className: 'tp-row tp-group-head',
           'data-group': 'unclaimed-head',
           key: 'unclaimed-head',
-        }, h('span', { className: 'tp-text', key: 'text' }, '待领取')))
+        }, [
+          h('span', { className: 'tp-text', key: 'text' }, '待领取'),
+          inboxBadge,
+        ]))
         // X12：「+N 项」从死文本改为可点击按钮 —— 折叠态只直列前
         // MAX_UNCLAIMED_ROWS 条，展开态显示全部；按钮文本随状态切换。
         const expanded = unclaimedExpanded === true
@@ -9647,6 +9694,9 @@ window.__ModuleLoader__.load({
       // ② owner 已结束集合：与 agent 行渲染同源（isRunning / statusReadableOf / 台账确切收场），
       //    用于把「仍 in_progress 但 owner 行已 ended」的任务标成「待收尾」。
       const unclaimedAging = teamPreflightAgingOf(hooks.ledgerProjection, plan.selfSummary, hooks.teamFactsProjection)
+      // Issue#4 提醒收件箱：积压数（已投递未确认）与静默数（达重投上限）来自同一条
+      // subagentTeamFacts 投影（view.teamPreflightInbox）；键缺失 → null（面板不显示角标）。
+      const teamInbox = inboxFactsOf(hooks.teamFactsProjection, plan.selfSummary)
       const endedOwnerIds = endedAgentIdsOf(displayAgents, hooks.summaries, hooks.statuses, ledgerStatus)
 
       // ── 唯一 anchor 名：触发器与浮层共用 ──────────────
@@ -9665,7 +9715,7 @@ window.__ModuleLoader__.load({
         anchorStyle, displayAgents, displayTasks, unclaimedTasks, unclaimedExpanded: hooks.unclaimedExpanded,
         toggleUnclaimedExpanded: hooks.toggleUnclaimedExpanded, toggleExpanded: hooks.toggleExpanded,
         rewindIds, ledgerFacts, ledgerStatus, summaries, statuses, props,
-        unclaimedAging, endedOwnerIds }
+        unclaimedAging, teamInbox, endedOwnerIds }
     }
 
     /** 进度面板：收起态触发器（纯渲染）。 */
@@ -9750,7 +9800,7 @@ window.__ModuleLoader__.load({
       const { agentStats, done, anchorStyle, displayAgents, displayTasks, props, roundMode, summaries,
         agentsTitle, now, rewindIds, ledgerStatus, statuses, sharedTitle, unclaimedTasks,
         unclaimedExpanded, toggleUnclaimedExpanded, ledgerFacts, shown, stale, planStats,
-        unclaimedAging, endedOwnerIds } = model
+        unclaimedAging, teamInbox, endedOwnerIds } = model
       // 展开态：浮层 portal 到 body，锚定在触发器右下方。
       // 分节顺序固定：当前/最近派遣 → 共享任务 → 本轮计划。W6：三节常驻，
       // 每节独立判断 —— 有内容正常显示，空节显示标题 + 一行灰字空状态。
@@ -9777,7 +9827,7 @@ window.__ModuleLoader__.load({
       // U3（Issue#2）：三态判定原料随渲染下传（now / 未认领老化 facts / owner 已结束集合）。
       menuChildren.push(renderSharedTasksSection(displayTasks, roundMode, sharedTitle, unclaimedTasks,
         unclaimedExpanded === true, toggleUnclaimedExpanded, ledgerFacts, ledgerStatus, agentStats.orphanIds,
-        { now, aging: unclaimedAging, endedOwnerIds }))
+        { now, aging: unclaimedAging, inbox: teamInbox, endedOwnerIds }))
       // todos 口径只服务计划节：把计划统计传下去做 aria 摘要（不进入顶部汇总条）。
       menuChildren.push(renderPlanSection(shown, stale, planStats))
       return h('div', {
