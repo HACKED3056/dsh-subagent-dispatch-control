@@ -59,8 +59,8 @@ modelTier / confidence 必须与改造前**逐值相等**。
     { code: 'efficiency.downgraded' }
 
 **铁律 1（证据而非文案）**：fact 只携带**输入证据**，禁止任何中文散文。
-- 允许的 payload 键（白名单，仅此 6 个）：words / subtasks / cap / gain / scatter / deep
-- 允许的中文字符串值：仅 words 数组内的元素（用户原文关键词）
+- 允许的 payload 键（白名单，仅此 7 个）：words / parallelWords / subtasks / cap / gain / scatter / deep
+- 允许的中文字符串值：仅 words 与 parallelWords 数组内的元素（用户原文关键词）
 - 禁止：箭头、顿号、括号等排版字符出现在任何 fact 字段里
 
 **铁律 2（数字单一真相源）**：所有「N 路 / N 批 / N×」一律由渲染层从**最终 verdict** 插值。
@@ -73,15 +73,16 @@ fact 不得携带结论数字（concurrency / batches 绝不进 payload）。
 
 ---
 
-## 3. 事实码全表（36 条，冻结）
+## 3. 事实码全表（37 条，冻结）
 
 字段说明：
 - bucket：reason → 理由列表；warning → 注意列表；note → 紧跟在标量标签下的缩进说明
 - onlyFor：**最终** mode 白名单；「—」表示不限
 - supersededBy：若这些 code 同时存在，本条不渲染（声明式去重，非正则）
 
-插值约定（写作 $W / $C / $G / $M / $Gmin，实现时替换为模板变量）：
+插值约定（写作 $W / $parallelWords / $C / $G / $M / $Gmin，实现时替换为模板变量）：
 - $W = fact.words.join('、')（最多 3 个，由决策层截断）
+- $parallelWords = fact.parallelWords.join('、')（最多 3 个，由决策层截断；缺省时实现兜底为「并行」）
 - $C = 最终 verdict.concurrency
 - $G = verdict.efficiencyGain.toFixed(1)
 - $M = 最终 verdict.concurrencyRange.min
@@ -125,6 +126,7 @@ fact 不得携带结论数字（concurrency / batches 绝不进 payload）。
 | 34 | write.low.analysis | note | parallel | — | — | 分析型任务以只读为主，写冲突风险低 |
 | 35 | write.low.default | note | parallel | — | — | 未检测到写入型信号，默认按低风险处理（仍建议确认） |
 | 36 | confidence.low | warning | — | — | — | 信号很少，这是粗略建议；任务描述写得越具体（做什么、几个、有无先后），判断越准 |
+| 37 | mode.serial.dependentConflict | reason | serial | — | words,parallelWords | 信号对账：依赖推断（$W）与你显式表达的并行意图（$parallelWords）同时出现，可能是两段式指令（先串行阶段、后并行阶段）；本建议不作裁决，计划正文须显式写明路数 |
 
 **efficiency 档位与 note 的对应**（决策层必须二选一，不得同时缺）：
 high→#25 / moderate→#26 / low（降级后）→#27 / neutral（serial）→#24 / negative（single）→#23
@@ -138,6 +140,7 @@ high→#25 / moderate→#26 / low（降级后）→#27 / neutral（serial）→#
 | 295 | reasons 用户明确要求串行… | mode.serial.explicit |
 | 298 | reasons 检测到依赖信号… | mode.serial.dependent |
 | 304 | reasons 检测到阶段性依赖… | mode.serial.dependentMedium |
+| 806-814（Issue#3 新增） | reasons plan.reason='dependencyConflict'（mode 仍 serial）→ 信号对账：依赖推断（…）与你显式表达的并行意图（…）同时出现… | mode.serial.dependentConflict |
 | 307 | reasons 检测到可并行信号… | mode.parallel.signal |
 | 310 | reasons 任务规模 N 项… | mode.parallel.scale |
 | 313 | reasons 未检测到明确的并行或依赖信号… | mode.single.noSignal |
@@ -229,7 +232,7 @@ messages.mjs **零 import concurrency.mjs**。report.mjs 允许**单向** `impor
 **INV-1（无散文）**：scoreTask() 返回的 verdict 不得含
 reasons / warnings / splitHint / efficiencyNote / writeRiskNote 任一键。
 
-verdict.facts 中每个 fact 的键 ∈ {code, words, subtasks, cap, gain, scatter, deep}。
+verdict.facts 中每个 fact 的键 ∈ {code, words, parallelWords, subtasks, cap, gain, scatter, deep}。
 
 字符串值分三类校验（**code 键豁免散文校验** —— 见下方勘误）：
 
@@ -237,7 +240,7 @@ verdict.facts 中每个 fact 的键 ∈ {code, words, subtasks, cap, gain, scatt
    （小写起头、点分段、每段小写起头；允许 camelCase 的后续段，如 byScale）
 2. scatter / deep：必须 ∈ 固定枚举
    scatter ∈ {'high','none'}，deep ∈ {'high','medium','low','none'}
-3. words 数组元素：允许中文（是用户原文关键词），但
+3. words / parallelWords 数组元素：允许中文（是用户原文关键词），但
    - 每个元素 length ≤ 12
    - 不得含排版字符 → 、 （ ）
    - 数组 length ≤ 3
@@ -310,7 +313,7 @@ verdict.facts 中每个 fact 的键 ∈ {code, words, subtasks, cap, gain, scatt
     并发评估这 3 个接口的性能
 
 覆盖：3 种 mode × 5 档 efficiency × 4 档 writeRisk × 3 档 modelTier × 3 档 confidence。
-（实测：36 个事实码全部被覆盖）
+（实测：37 个事实码全部被覆盖）
 
 ---
 
