@@ -3914,6 +3914,10 @@ window.__ModuleLoader__.load({
 .tp-paused:not(.tp-row){flex:none;color:var(--dsw-alias-state-warning-primary,#c47f17);font-size:10px;line-height:16px;white-space:nowrap}
 /* NEW-10：头部「N 已停止」角标（error token，红；与 .tp-icon-error 同色系）。 */
 .tp-stopped:not(.tp-row){flex:none;color:var(--dsw-alias-state-danger-primary,#e5484d);font-size:10px;line-height:16px;white-space:nowrap}
+/* Issue#6 B′：面板「主模型亲做中」标注（lead 白名单外亲做 ≥3 次 + 板上仍有未领任务）。
+   与「N 运行中」/「N 已暂停」同排（触发器角标位 + 展开菜单 head），warning 色系
+   —— 它不是错误，是提醒用户「worker 闲置、主模型在干活」。facts 键缺失 → 不渲染。 */
+.tp-hands-on:not(.tp-row){flex:none;color:var(--dsw-alias-state-warning-primary,#c47f17);font-size:10px;line-height:16px;white-space:nowrap}
 /* W5-P3-02：回逆缺口——图标回逆位一直在渲染（tp-chevron）但 CSS 未定义。 */
 .tp-chevron{flex:none;color:var(--dsw-alias-label-tertiary,#888);font-size:9px;line-height:16px}
 /* 当前子代理：可点击行用原生 <button>，保留键盘焦点环。
@@ -4796,6 +4800,15 @@ window.__ModuleLoader__.load({
     const TEAM_PREFLIGHT_UNCLAIMED_KEY = 'teamPreflightUnclaimed'
     /** U1 定版载体投影 key（summary:true → 摘要通道可读）。 */
     const TEAM_FACTS_PROJECTION_KEY = 'subagentTeamFacts'
+    /**
+     * Issue#6 B0+ 契约键（lib/notice.mjs 的 recordSpawnRouteFact 写、本组件读）：
+     * teamPreflightSpawnRoutes = { [agentId]: { provider, model, effort: string|null, source? } }
+     * · effort === null → 模型默认（显示「默认（未指定）」，绝不用空串冒充 max）；
+     * · 键缺失 / 该 agent 无条目 → 行上不显示模型档（旧宿主 / 旧运行行，零回归）。
+     * 与 teamPreflightInbox / teamPreflightLeadHandsOn 同一条 subagentTeamFacts 投影
+     * （复用 hook 1g，不新增 useProjection，hook 数保持 14）。
+     */
+    const TEAM_PREFLIGHT_SPAWN_ROUTES_KEY = 'teamPreflightSpawnRoutes'
 
     /**
      * 规整 facts 契约键 teamPreflightUnclaimed 的**值**。纯函数，绝不抛错。
@@ -4925,6 +4938,120 @@ window.__ModuleLoader__.load({
         if (fromSummary !== null) return fromSummary
         return normalize(projectionValues)
       } catch { return null }
+    }
+
+    /**
+     * Issue#6 B′ 面板标注 facts 容错适配器（与 inboxFactsOf 同款纪律）：
+     * 读契约键 teamPreflightLeadHandsOn = { active: boolean }，返回 true / false / undefined。
+     *
+     * 契约（注入侧写、面板读，逐字遵守；键设计见 lib/notice.mjs 段头）：
+     *   active === true  → lead 本回合白名单外写操作 ≥3 且板上仍有未领任务
+     *                      （= B′ 注入判据；任务被领取 / 派发后回 false）；
+     *   键缺失 / 载体缺失 / 形状不符 → undefined（面板不显示标注，零回归）。
+     *
+     * 与 teamPreflightInbox 同源：subagentTeamFacts 投影视图（主通道）与
+     * selfSummary.projectionValues.subagentTeamFacts（摘要通道兜底）。
+     * @param {unknown} teamFactsProjection useProjection('subagentTeamFacts') 的值
+     * @param {unknown} selfSummary 本会话 SessionSummary
+     * @returns {boolean|undefined}
+     */
+    function leadHandsOnFactsOf(teamFactsProjection, selfSummary) {
+      /** 载体 → active（键不在 / 形状不符 → undefined，不猜）。纯函数，绝不抛错。 */
+      const read = (carrier) => {
+        try {
+          if (carrier === null || typeof carrier !== 'object' || Array.isArray(carrier)) return undefined
+          const field = carrier.teamPreflightLeadHandsOn
+          if (field === null || typeof field !== 'object' || Array.isArray(field)) return undefined
+          return typeof field.active === 'boolean' ? field.active : undefined
+        } catch { return undefined }
+      }
+      try {
+        // ① 定版主通道：useProjection('subagentTeamFacts')
+        const fromProjection = read(teamFactsProjection)
+        if (fromProjection !== undefined) return fromProjection
+        // ② 摘要通道：selfSummary.projectionValues.subagentTeamFacts
+        const projectionValues = selfSummary !== null && selfSummary !== undefined
+          && typeof selfSummary === 'object' && !Array.isArray(selfSummary)
+          ? selfSummary.projectionValues
+          : undefined
+        if (projectionValues === null || projectionValues === undefined
+          || typeof projectionValues !== 'object' || Array.isArray(projectionValues)) return undefined
+        const fromSummary = read(projectionValues[TEAM_FACTS_PROJECTION_KEY])
+        if (fromSummary !== undefined) return fromSummary
+        // ③ 兜底：契约键直接挂在 projectionValues 顶层（与 teamPreflightInbox 同款兜底）
+        return read(projectionValues)
+      } catch { return undefined }
+    }
+
+    /**
+     * Issue#6 B0+ 面板行模型档 facts 容错适配器（与 leadHandsOnFactsOf 同款纪律）：
+     * 读可选契约键 teamPreflightSpawnRoutes = { [agentId]: { provider, model, effort|null, source? } }。
+     *
+     * 数据来源：宿主 subagent/start 载荷不含路由（SubagentRunInfo 只有运行时 provider），
+     * 路由由 lib/dispatch-gate.mjs 在放行前用 route.mjs 的 resolveChildRoute 解析、
+     * 以 childId 为键经 lib/notice.mjs 的 recordSpawnRouteFact 记入本 facts 视图。
+     *
+     * 容错：键缺失 / 载体缺失 / 形状不符 / 某条脏条目 → 丢弃该条（面板不显示，绝不臆造）。
+     * @param {unknown} teamFactsProjection useProjection('subagentTeamFacts') 的值
+     * @param {unknown} selfSummary 本会话 SessionSummary（摘要通道兜底）
+     * @returns {Record<string, {provider: string, model: string, effort: string|null, source?: string}>|null}
+     */
+    function spawnRoutesFactsOf(teamFactsProjection, selfSummary) {
+      /** 载体 → 规整表；无有效条目 → null。纯函数，绝不抛错。 */
+      const normalize = (carrier) => {
+        try {
+          if (carrier === null || typeof carrier !== 'object' || Array.isArray(carrier)) return null
+          const routes = carrier[TEAM_PREFLIGHT_SPAWN_ROUTES_KEY]
+          if (routes === null || typeof routes !== 'object' || Array.isArray(routes)) return null
+          const out = {}
+          for (const [agentId, fact] of Object.entries(routes)) {
+            if (typeof agentId !== 'string' || agentId === '') continue
+            if (fact === null || typeof fact !== 'object' || Array.isArray(fact)) continue
+            const provider = fact.provider
+            const model = fact.model
+            if (typeof provider !== 'string' || provider === '') continue
+            if (typeof model !== 'string' || model === '') continue
+            const effort = typeof fact.effort === 'string' && fact.effort !== '' ? fact.effort : null
+            const source = typeof fact.source === 'string' && fact.source !== '' ? fact.source : undefined
+            out[agentId] = source === undefined
+              ? { provider, model, effort }
+              : { provider, model, effort, source }
+          }
+          return Object.keys(out).length === 0 ? null : out
+        } catch { return null }
+      }
+      try {
+        // ① 定版主通道：useProjection('subagentTeamFacts')
+        const fromProjection = normalize(teamFactsProjection)
+        if (fromProjection !== null) return fromProjection
+        // ② 摘要通道：selfSummary.projectionValues.subagentTeamFacts
+        const projectionValues = selfSummary !== null && selfSummary !== undefined
+          && typeof selfSummary === 'object' && !Array.isArray(selfSummary)
+          ? selfSummary.projectionValues
+          : undefined
+        if (projectionValues === null || projectionValues === undefined
+          || typeof projectionValues !== 'object' || Array.isArray(projectionValues)) return null
+        const fromSummary = normalize(projectionValues[TEAM_FACTS_PROJECTION_KEY])
+        if (fromSummary !== null) return fromSummary
+        // ③ 兜底：契约键直接挂在 projectionValues 顶层（与 teamPreflightInbox 同款兜底）
+        return normalize(projectionValues)
+      } catch { return null }
+    }
+
+    /**
+     * 一条 spawn route fact → 一行文本（**跨端格式契约**，与 lib/dispatch-gate.mjs 的
+     * formatSpawnRoute 逐字同口径；格式：`provider/model · effort=…`，无 effort →
+     * 「默认（未指定）」）。两份实现分处宿主 / 浏览器，改格式必须两处同步。
+     * @param {{provider?: string, model?: string, effort?: string|null}|undefined} fact
+     * @returns {string} 读不到 provider/model → ''
+     */
+    function formatSpawnRouteFact(fact) {
+      if (fact === null || typeof fact !== 'object') return ''
+      const provider = typeof fact.provider === 'string' && fact.provider !== '' ? fact.provider : ''
+      const model = typeof fact.model === 'string' && fact.model !== '' ? fact.model : ''
+      if (provider === '' || model === '') return ''
+      const effort = typeof fact.effort === 'string' && fact.effort !== '' ? fact.effort : '默认（未指定）'
+      return provider + '/' + model + ' · effort=' + effort
     }
 
     /**
@@ -9697,6 +9824,14 @@ window.__ModuleLoader__.load({
       // Issue#4 提醒收件箱：积压数（已投递未确认）与静默数（达重投上限）来自同一条
       // subagentTeamFacts 投影（view.teamPreflightInbox）；键缺失 → null（面板不显示角标）。
       const teamInbox = inboxFactsOf(hooks.teamFactsProjection, plan.selfSummary)
+      // Issue#6 B′：执行者分层 facts（teamPreflightLeadHandsOn → 面板「主模型亲做中」标注）。
+      // 与 teamInbox 同一条投影（不新增 useProjection，hook 数保持 14）；键缺失 /
+      // active=false → false（不渲染）——旧宿主 / 未触发时与改动前逐字同构。
+      const leadHandsOn = leadHandsOnFactsOf(hooks.teamFactsProjection, plan.selfSummary) === true
+      // Issue#6 B0+：派发实际模型档（teamPreflightSpawnRoutes facts，按 childId 索引）。
+      // 与 teamInbox / leadHandsOn 同一条投影（不新增 useProjection，hook 数保持 14）；
+      // 键缺失 / 脏值 → null → 行上不显示（旧宿主 / 旧运行行零回归）。
+      const spawnRoutes = spawnRoutesFactsOf(hooks.teamFactsProjection, plan.selfSummary)
       const endedOwnerIds = endedAgentIdsOf(displayAgents, hooks.summaries, hooks.statuses, ledgerStatus)
 
       // ── 唯一 anchor 名：触发器与浮层共用 ──────────────
@@ -9715,12 +9850,12 @@ window.__ModuleLoader__.load({
         anchorStyle, displayAgents, displayTasks, unclaimedTasks, unclaimedExpanded: hooks.unclaimedExpanded,
         toggleUnclaimedExpanded: hooks.toggleUnclaimedExpanded, toggleExpanded: hooks.toggleExpanded,
         rewindIds, ledgerFacts, ledgerStatus, summaries, statuses, props,
-        unclaimedAging, teamInbox, endedOwnerIds }
+        unclaimedAging, teamInbox, endedOwnerIds, leadHandsOn, spawnRoutes }
     }
 
     /** 进度面板：收起态触发器（纯渲染）。 */
     function renderProgressTrigger(model) {
-      const { agentStats, runningIds, anyRunning, done, expanded, anchorStyle, toggleExpanded } = model
+      const { agentStats, runningIds, anyRunning, done, expanded, anchorStyle, toggleExpanded, leadHandsOn } = model
       return h('button', {
         type: 'button',
         className: 'tp-trigger',
@@ -9734,7 +9869,9 @@ window.__ModuleLoader__.load({
         // NEW-6：有暂停时补「，Z 已暂停」（有运行/完成也不覆盖）。
         'aria-label': '子代理进度：' + agentStats.completed + '/' + agentStats.total + ' 完成'
           + (agentStats.paused > 0 ? '，' + agentStats.paused + ' 已暂停' : '')
-          + (agentStats.orphanIds.size > 0 ? '，' + agentStats.orphanIds.size + ' 已停止' : ''),
+          + (agentStats.orphanIds.size > 0 ? '，' + agentStats.orphanIds.size + ' 已停止' : '')
+          // Issue#6 B′：读屏也要能区分「worker 在干活」vs「主模型在干活」。
+          + (leadHandsOn ? '，主模型亲做中' : ''),
         title: expanded ? '收起任务列表' : '展开任务列表',
         onClick: (event) => {
           try { event.stopPropagation() } catch { /* 忽略 */ }
@@ -9784,6 +9921,17 @@ window.__ModuleLoader__.load({
               title: '已停止（进程中断）的子代理数',
             }, agentStats.orphanIds.size + ' 已停止')
           : null,
+        // Issue#6 B′：主模型亲做中（与「N 运行中」/「N 已暂停」/「N 已停止」同排）。
+        // 只在 facts 键 active === true 时渲染；任务被领取 / 派发后服务端回 false，
+        // 下一次投影发布即消失（本组件不持有任何状态）。
+        leadHandsOn
+          ? h('span', {
+              className: 'tp-hands-on',
+              key: 'hands-on',
+              'data-lead-hands-on': 'true',
+              title: '主模型正在亲做实现（白名单外连续写操作，板上仍有未领任务）',
+            }, '主模型亲做中')
+          : null,
         // 收起态**不显示**当前任务（用户反馈：「当收缩的时候可以不需要去显示当前的任务了」）。
         // 收起只保留「进度条 + 计数」，需要看详情就展开菜单。
         //
@@ -9800,7 +9948,7 @@ window.__ModuleLoader__.load({
       const { agentStats, done, anchorStyle, displayAgents, displayTasks, props, roundMode, summaries,
         agentsTitle, now, rewindIds, ledgerStatus, statuses, sharedTitle, unclaimedTasks,
         unclaimedExpanded, toggleUnclaimedExpanded, ledgerFacts, shown, stale, planStats,
-        unclaimedAging, teamInbox, endedOwnerIds } = model
+        leadHandsOn, unclaimedAging, teamInbox, endedOwnerIds } = model
       // 展开态：浮层 portal 到 body，锚定在触发器右下方。
       // 分节顺序固定：当前/最近派遣 → 共享任务 → 本轮计划。W6：三节常驻，
       // 每节独立判断 —— 有内容正常显示，空节显示标题 + 一行灰字空状态。
@@ -9821,9 +9969,19 @@ window.__ModuleLoader__.load({
           })),
           h('span', { className: 'tp-menu-count', key: 'mcount' },
             agentStats.completed + '/' + agentStats.total + ' · ' + agentStats.percent + '%'),
+          // Issue#6 B′：展开菜单 head 与收起态角标同源（同一 facts 键，同一判定），
+          // 用户展开后也能一眼看出「现在是主模型在干活，不是 worker」。
+          leadHandsOn
+            ? h('span', {
+                className: 'tp-hands-on',
+                key: 'mhands-on',
+                'data-lead-hands-on': 'true',
+                title: '主模型正在亲做实现（白名单外连续写操作，板上仍有未领任务）',
+              }, '主模型亲做中')
+            : null,
         ]),
       ]
-      menuChildren.push(renderAgentsSection(displayAgents, displayTasks, props, roundMode, summaries, agentsTitle, now, rewindIds, ledgerStatus, statuses))
+      menuChildren.push(renderAgentsSection(displayAgents, displayTasks, props, roundMode, summaries, agentsTitle, now, rewindIds, ledgerStatus, statuses, model.spawnRoutes))
       // U3（Issue#2）：三态判定原料随渲染下传（now / 未认领老化 facts / owner 已结束集合）。
       menuChildren.push(renderSharedTasksSection(displayTasks, roundMode, sharedTitle, unclaimedTasks,
         unclaimedExpanded === true, toggleUnclaimedExpanded, ledgerFacts, ledgerStatus, agentStats.orphanIds,
