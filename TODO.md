@@ -6,8 +6,7 @@
 ## 进行中 / 待办
 
 1. **[待用户操作] 宿主重启验证**：Issue#7 批次已部署（7cf74cb，11 文件 sha 全 MATCH），重启后验证四项：①徽标「深度思考代理模型」子菜单出现「推理等级 ›」下钻（选等级生效）；②/tier 查看各档绑定显示 effort；③下次 /dispatch 批准回执为缩进树（含 effort 标注）；④check 报告出现「派发 effort：」三态行与三件套提示（手动传参未带 effort 时）。
-2. **[待用户确认文案] 长任务计划书化 + B'' 护栏** → 追加进 Issue#6（已关闭，作经验固化评论）。
-3. **Issue#1 M2**（worktree 隔离进调度）：官方 create_worktree + subagent cwd 已调研可接线。
+2. **Issue#1 M2**（worktree 隔离进调度）：官方 create_worktree + subagent cwd 已调研可接线。
 4. **发版 1.2.0**：npm latest 仍是 1.1.1，GitHub 已积五批成果（#3/#4/#6/#1-M1/#7，d99ef34→7cf74cb）待发版；两市场自动跟进无需 PR。
 5. **Issue#1 M3/M4**：fan-in 合并节点；workflow 台账（DAG 图形视图用户已裁决参考 dsh-context Fleet 渲染，不自绘）。
 6. **遗留技术项**（各终审报告 5.3，按优先级排）：
