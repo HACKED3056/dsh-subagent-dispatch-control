@@ -1,33 +1,31 @@
-# TODO.md — 当前任务快照（2026-12-06 02:0x，lead 维护）
+# TODO.md — 当前任务快照（2026-12-06 16:0x，lead 维护）
 
 > 每次会话恢复/暂停时更新此文件；完成的事项移入下方「已完成」归档。
 > 插件改动批次必须同步 update.md（规则见 AGENTS.md「变更日志纪律」）。
 
 ## 进行中 / 待办
 
-1. **[待用户操作] 宿主重启验证**：M1 批次已部署（8fc9c67，sha 全 MATCH），重启后验证面板四项：主模型亲做中标注 / 模型档显示 / 提醒收件箱角标 / 修2 注入提示（误用固化实例时出现「界面选择未生效」）。
-2. **[待用户确认文案] 长任务计划书化 + B'' 护栏** → 追加进 Issue#6（已关闭，作经验固化评论）：
-   - 计划模板固定段加「每路预计耗时」；>3 分钟命令型任务在计划里就必须写成工位
-   - 插件 B'' 判定：主模型长命令执行 + 无对应工位 → 注入提醒
-3. **Issue#7 实现**（R1-R4）：
-   - R1 tier 绑定 effort 接线（/tier 显示 + 派发自动带）
-   - R2 check 报告 effort 三态（继承/显式/默认）——**修3「计划档 vs 实际档」自动对账建议并入此项**
-   - R3 plan-gate 模型档缺失软强制提示
-   - R4 计划回执「阶段-工位-模型档」表（MVP，formatPlanWorkflowTable 已交付可复用）；DAG 图形视图挂 #1
-4. **发版 1.2.0**：npm latest 仍是 1.1.1，GitHub 已积四批成果（#3/#4/#6/#1-M1，d99ef34→8fc9c67）待发版；两市场自动跟进无需 PR。
-5. **Issue#1 后续批次**：M2（worktree 隔离进调度：官方 create_worktree + subagent cwd 已调研可接线）/ M3（fan-in 合并节点）/ M4（workflow 台账与面板按 node/stage 展示）。
-6. **面板显示父路由的结构缺口**（审计 P1-3 + 修2 未解决项）：resolveChildRoute 读不到实例 agentOptions，需宿主暴露实例配置或 facts 补实例路由——待宿主侧能力，暂挂。
+1. **[待用户操作] 宿主重启验证**：Issue#7 批次已部署（7cf74cb，11 文件 sha 全 MATCH），重启后验证四项：①徽标「深度思考代理模型」子菜单出现「推理等级 ›」下钻（选等级生效）；②/tier 查看各档绑定显示 effort；③下次 /dispatch 批准回执为缩进树（含 effort 标注）；④check 报告出现「派发 effort：」三态行与三件套提示（手动传参未带 effort 时）。
+2. **[待用户确认文案] 长任务计划书化 + B'' 护栏** → 追加进 Issue#6（已关闭，作经验固化评论）。
+3. **Issue#1 M2**（worktree 隔离进调度）：官方 create_worktree + subagent cwd 已调研可接线。
+4. **发版 1.2.0**：npm latest 仍是 1.1.1，GitHub 已积五批成果（#3/#4/#6/#1-M1/#7，d99ef34→7cf74cb）待发版；两市场自动跟进无需 PR。
+5. **Issue#1 M3/M4**：fan-in 合并节点；workflow 台账（DAG 图形视图用户已裁决参考 dsh-context Fleet 渲染，不自绘）。
+6. **遗留技术项**（各终审报告 5.3，按优先级排）：
+   - 变异闸 runner 还原复跑加一次重试（87 锚长跑 3/87 瞬时抖动观察项）
+   - check 主行 tier-aware（W2 未解决问题 1：主行 tier-blind 与对账行张力，行为变更需单独评审）
+   - auto-injected 带 effort 分支补专属红项（W2 未解决问题 2）
+   - 面板显示父路由的结构缺口（审计 P1-3：实例 agentOptions 读不到，待宿主暴露）
+7. **宿主侧（另行报修）**：magpie 网关 GLM 模板 tool_call → OpenAI arguments 转换的转义/标签泄漏（D:/software/dsh/.diag/toolcall-json-failures-20261205.md）。
 
 ## 已完成（本会话）
 
-- Issue#3 信号对账卡（54a69b2）、Issue#4 提醒收件箱（5da646b）、Issue#6 两批（a474a04 + f902e9f，Closes #6）
-- AGENTS.md + TODO.md 建档并推送（492859a）
-- **Issue#1 M1 三工位**（写域互斥并发，实际路由 glm-5.3-flash 偏离计划档 deepseek-flash——已审计处置，产物终审全绿）：
-  - W1 计划结构化解析：lib/workflow-plan.mjs 新建（parsePlanWorkflow）+ plan-gate 批准接线
-  - W2 呈现层：PLAN_STRUCTURE_CONTRACT + formatPlanWorkflowTable + 回执表格
-  - W3 artifact 五段契约：ARTIFACT_CONTRACT + 放行回执注入
-- **路由偏离审计**（reports/route-deviation-audit.md）：修1（AGENTS.md 派发工具纪律）+ 修2（三静默点全堵：注入提示/check 警示/回执对账）落地
-- **终审**（glm 档，独立复跑不信口头）：主四套 + 抽验五套全绿；变异锚 44→61 并入 + 分段全量闸；发现 M54 自证循环漏洞
-- **M54 漏洞 lead 仲裁修复**：§6.5 字面量断言 + §6.5b 双锁 → 61/61 全抓
-- **M1 收尾**：提交 8fc9c67 推送、9 文件部署 sha 全 MATCH、update.md 变更日志建档（本文件与 AGENTS.md 变更日志纪律同批生效）
+- Issue#3（54a69b2）、Issue#4（5da646b）、Issue#6 两批（a474a04+f902e9f，Closes #6）、AGENTS/TODO 建档（492859a）
+- **Issue#1 M1 三工位 + 路由偏离审计**（8fc9c67）：parsePlanWorkflow + 批准接线；契约句/种子行/回执表；ARTIFACT_CONTRACT；修1（派发工具纪律）+修2（三静默点全堵）；M54 自证循环漏洞修复；61/61 变异闸
+- update.md 变更日志建档 + AGENTS.md 变更日志纪律（bf83cc5）
+- 宿主重启验证（M1 后）：修2 警示段生效实证；台账孤儿 start×2 手工补 end 收口
+- **Issue#7 六工位**（7cf74cb，写域互斥并发，deepseek-flash 显式传参无偏离）：
+  - W1 /tier effort 全线透出；W2 check 三态+tier 对账；W3 plan-gate 软提示
+  - W4 deep 子菜单「推理等级 ›」下钻（deepEffort UI 接线，静默缺口闭合）
+  - W5 缩进树回执+多目标依赖解析（M1 缺口闭合）；W6 三件套提示+「手动指定」文案统一
+  - 终审 87/87 全抓（61→87 锚，M55 退役处置）；修4 对账六路无偏离
 - m8-probe：M8 间歇崩溃定性为环境性（非缺陷）
