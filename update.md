@@ -4,6 +4,23 @@
 
 ---
 
+## 1.1.3-dev 追加（树接线修复）— 2026-12-06
+
+**提交**：`9ba2f7f`（fix: 计划结构树接进 suggest_concurrency 派发链；742c2b0..9ba2f7f 已推送）
+
+**内容**（用户截图实证的 W5 接线盲区闭合）：
+- 批准回执接树（主修）：suggest_concurrency 放行分支追加「计划结构（阶段-工位-模型档-依赖）：」+ formatPlanWorkflowTree（readPlanApproval 只读不焚；无 workflow 整段缺席零回归）
+- 并发确认卡接树：segments「各路模型档」行后追加短树段（超长截断一句话）
+- spawn 平铺回执保留为明细（取舍见 reports/fix-tree-wiring.md）
+
+**测试**：integration 459/0（+§26.23 六条）、test.mjs 1752/0、command-dispatch 60/0（/dispatch 零回归）、plan-gate 232/0；四锚候选 M88-M91（已实测定点红）待终审入组。
+
+**路由对账**：deepseek-flash 显式（无偏离，effort=默认（未指定）如实记录）。
+
+**部署**：lib/tools.mjs 已同步部署目录（sha MATCH，语法 OK）；宿主重启生效。
+
+---
+
 ## 1.1.3-dev（Issue#7 批次，未发版）— 2026-12-06
 
 **提交**：见本批 git log（feat(issue#7)：六工位）。仓库：492859a → 本批。
