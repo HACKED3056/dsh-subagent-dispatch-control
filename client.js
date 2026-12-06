@@ -511,6 +511,8 @@ window.__ModuleLoader__.load({
         'menu.deep.inheritHint': '删除本会话的深度思考绑定，委派时不指定深度思考模型',
         'menu.deep.group': '深度思考模型',
         'menu.deep.empty': '白名单为空，暂无可选的深度思考模型',
+        // 【变更 2026-12-06 W4-I7】deep 子菜单「推理等级」下钻（只改 deepEffort）
+        'menu.deep.effort.back.hint': '回到深度思考模型列表',
         'notSet': '未设置',
       },
       en: {
@@ -551,6 +553,8 @@ window.__ModuleLoader__.load({
         'menu.deep.inheritHint': 'Remove this session\u2019s deep-thinking binding; no deep model is passed when delegating',
         'menu.deep.group': 'Deep-thinking models',
         'menu.deep.empty': 'Allowlist is empty; no deep-thinking model to pick',
+        // [change 2026-12-06 W4-I7] deep sub-menu reasoning-effort drill-down (deepEffort only)
+        'menu.deep.effort.back.hint': 'Return to the deep-thinking model list',
         'notSet': 'Not set',
       },
     }
@@ -1381,9 +1385,10 @@ window.__ModuleLoader__.load({
     /**
      * Host 只读探针 + 深度思考写入（[F] 区 / W1-F-07：从 apply 内整体搬迁）。
      *
-     * 六个成员全部只经由官方可选服务 configForms 读写 Host settings，任何
-     * 缺失 / 抛错 / 脏值都静默降级为 undefined（invariant：绝不打断渲染）。
-     * 搬迁只把作用域依赖经 deps 显式传入，逻辑与注释逐字保留。
+     * 七个成员（W4 新增 writeDeepEffort）全部只经由官方可选服务 configForms
+     * 读写 Host settings，任何缺失 / 抛错 / 脏值都静默降级为 undefined
+     * （invariant：绝不打断渲染）。搬迁只把作用域依赖经 deps 显式传入，
+     * 逻辑与注释逐字保留。
      *
      * @param {object} deps
      * @param {Function} deps.configFormsOf 读官方 configForms 服务
@@ -1519,6 +1524,70 @@ window.__ModuleLoader__.load({
         }
         return accepted
       }
+      // 【变更 2026-12-06 W4-I7】深度思考「推理等级」下钻的写入通道。
+      //
+      // 只改本会话条目的 deepEffort 一个字段：deepProvider/deepModel 归「深度
+      // 思考模型」子菜单负责，这里绝不触碰（也不拿 UI 侧可能过期的路由去覆盖）。
+      // 读-改-写与 writeDeepBinding 同款：buildOps 统一容量裁剪 + 保留条目里
+      // 既有未知字段，写入走 writeSessionsTable（await 真实结果 + 重试）。
+      //
+      // 语义与 02 的 effort 一致：空串 = 模型默认（委派时不传 reasoning_effort）；
+      // undefined / 非字符串一律按空串处理。条目没有深度模型绑定时没有可写的
+      // 等级（不凭空造条目），返回 false。
+      const writeDeepEffort = async (sessionId, effort) => {
+        if (typeof sessionId !== 'string' || sessionId === '') return false
+        const readTable = (form) => {
+          const value = form?.getSnapshot?.()?.value
+          if (value === null || value === undefined) return undefined
+          const raw = value.sessions
+          if (raw === null || raw === undefined) return {}
+          return parseSessions(typeof raw === 'string' ? raw : '') ?? {}
+        }
+        const buildOps = () => {
+          let form
+          try {
+            form = configFormsOf()?.get?.(BRIDGE_NS)
+          } catch {
+            return undefined
+          }
+          if (form === null || typeof form !== 'object' || typeof form.mutate !== 'function') return undefined
+          const current = readTable(form)
+          // 快照不可读 → 放弃本次写入（绝不按空表覆盖别人的条目，同 W1-F-12）
+          if (current === undefined) return undefined
+          const table = current
+          const existing = entryOf(table[sessionId])
+          if (existing === undefined) return undefined
+          const provider = existing.deepProvider
+          const model = existing.deepModel
+          if (typeof provider !== 'string' || provider === '') return undefined
+          if (typeof model !== 'string' || model === '') return undefined
+          const entry = { ...existing }
+          // 与 mergeSessions 一致的淘汰序：先删后插，键移到表尾
+          delete table[sessionId]
+          entry.deepEffort = typeof effort === 'string' ? effort : ''
+          table[sessionId] = entry
+          // W1-F-02：容量上限对所有写入生效
+          return [{ op: 'set', path: ['sessions'], value: JSON.stringify(trimSessions(table)) }]
+        }
+        const accepted = await writeSessionsTable({
+          formOf: () => configFormsOf()?.get?.(BRIDGE_NS),
+          buildOps,
+          shouldStop: () => isDisposed(),
+          trackTimeout: (id) => activeTimeouts.add(id),
+          untrackTimeout: (id) => activeTimeouts.delete(id),
+          diagnose,
+        })
+        if (!accepted) {
+          try {
+            console.warn(
+              '[subagent-route-badge] deep-thinking effort was not accepted by the Host;'
+              + ' the menu row may stay stale until the next successful write.',
+              { sessionId },
+            )
+          } catch {}
+        }
+        return accepted
+      }
       const hasOwnSelection = (sessionId) => {
         try {
           return window.localStorage?.getItem(`${STORAGE_KEY}:${sessionId}`) != null
@@ -1551,6 +1620,8 @@ window.__ModuleLoader__.load({
         readHostSession,
         readTierBindings,
         writeDeepBinding,
+        // 【变更 2026-12-06 W4-I7】深度思考推理等级只改 deepEffort
+        writeDeepEffort,
         hasOwnSelection,
         hasBridge,
         bridgeFormOf,
@@ -2642,6 +2713,9 @@ window.__ModuleLoader__.load({
           // （writeDeepBinding 内部自管读-改-写与失败返回 false；GUI 反映靠
           // deepBinding 的订阅 effect 重读快照）。
           onSelectDeep: (route) => stores.writeDeepBinding(sessionId, route),
+          // 【变更 2026-12-06 W4-I7】深度思考「推理等级」下钻：只改本会话条目的
+          // deepEffort（undefined / 空串 = 模型默认，写空串哨兵），provider/model 不动。
+          onSelectDeepEffort: (effort) => stores.writeDeepEffort(sessionId, effort),
         })
       }
     }
@@ -2826,8 +2900,15 @@ window.__ModuleLoader__.load({
     /**
      * 子视图：深度思考模型（[J] 区 / W1-F-07：从 RouteBadge 内搬迁，渲染逐字保留）。
      * 与「模型」子视图同构：第一行返回、第二行「继承（不指定）」、其后白名单逐条。
+     *
+     * 【变更 2026-12-06 W4-I7】对齐主选择的「模型 › / 推理等级 ›」双下钻：
+     * 已绑定深度模型且目录能查到它的思考等级时，多一行「推理等级 ›」入口，
+     * 点击进入 'deepEfforts' 子视图（写入只改 deepEffort，见 writeDeepEffort）。
      */
-    function buildDeepRows({ routes, deepBinding, nameIndex, t, onSelectDeep, setView }) {
+    function buildDeepRows({
+      routes, deepBinding, reasoningIndex, nameIndex, t,
+      onSelectDeep, onSelectDeepEffort, setView,
+    }) {
       // ── 【变更 2026-11-27 深度行可切换】子视图：深度思考模型 ──
       // 与「模型」子视图同构：第一行返回；然后「继承（不指定）」；
       // 再按官方白名单逐条列出。选择经 onSelectDeep 写 Host 桥接表后回主视图，
@@ -2836,6 +2917,10 @@ window.__ModuleLoader__.load({
       const deepKey = deepBinding === null || deepBinding === undefined
         ? undefined
         : routeKey(deepBinding)
+      const deepEffort = effortOf(deepBinding)
+      // 等级列表只认官方目录：deepBinding 缺 provider/model、或目录查不到该模型
+      // （模型不支持思考 / 目录未加载）时不显示下钻入口——绝不臆造等级列表。
+      const deepReasoning = reasoningOf(reasoningIndex, deepBinding)
       const deepRows = [
         h(OptionRow, {
           key: 'back',
@@ -2857,6 +2942,24 @@ window.__ModuleLoader__.load({
           },
         }),
       ]
+      // 推理等级下钻入口：只在「已有深度模型绑定 + 该模型有官方等级列表 +
+      // 外壳提供了写入通道」时出现（否则点了也无处可写）。
+      if (deepKey !== undefined && deepKey !== ''
+        && deepReasoning !== undefined && Array.isArray(deepReasoning.efforts)
+        && typeof onSelectDeepEffort === 'function') {
+        const effortName = deepEffort === undefined
+          ? t('menu.effort.default')
+          : (deepReasoning.efforts.find((entry) => entry.id === deepEffort)?.name ?? deepEffort)
+        deepRows.push(h(OptionRow, {
+          key: 'deep-effort',
+          'data-testid': 'subagent-route-badge-deep-effort',
+          label: t('menu.effort.label'),
+          value: effortName,
+          title: t('menu.effort.hint'),
+          chevron: true,
+          onActivate: () => setView('deepEfforts'),
+        }))
+      }
       if (routes.length === 0) {
         deepRows.push(h('div', { key: 'deep-empty', style: hintStyle }, t('menu.deep.empty')))
       } else {
@@ -2876,13 +2979,74 @@ window.__ModuleLoader__.load({
             label: modelName,
             hint: `${providerName} · ${route.provider}/${route.model}`,
             onActivate: () => {
-              onSelectDeep({ provider: route.provider, model: route.model })
+              // 【变更 2026-12-06 W4-I7】重选**同一**深度模型时把当前 effort 显式
+              // 带回（写作侧 W1-F-11 本就会保留未给 effort 的旧值，这里显式携带
+              // 让「同模型保留」不依赖隐式路径）。换模型**不携带**旧等级：新模型
+              // 未必支持它，写作侧按「未给 effort」清成模型默认（与主选择一致）。
+              onSelectDeep({
+                provider: route.provider,
+                model: route.model,
+                ...(isCurrent && deepEffort !== undefined ? { reasoningEffort: deepEffort } : {}),
+              })
               setView('main')
             },
           }))
         }
       }
       return deepRows
+    }
+
+    /**
+     * 子视图：深度思考推理等级（W4-I7 新增）。
+     *
+     * 形态与主选择的推理等级子视图（buildEffortRows）一致：返回行 +
+     * 「模型默认」行 + 官方等级逐条；选中后只写本会话条目的 deepEffort
+     * （onSelectDeepEffort 通道 → writeDeepEffort），回到深度思考模型列表，
+     * **菜单不关**（与主选择同款：可以接着改深度模型）。
+     *
+     * 等级列表数据源同 reasoningIndex（只读目录），绝不臆造。
+     */
+    function buildDeepEffortRows({ deepBinding, reasoningIndex, t, onSelectDeepEffort, setView }) {
+      const deepEffort = effortOf(deepBinding)
+      const deepReasoning = reasoningOf(reasoningIndex, deepBinding)
+      const efforts = Array.isArray(deepReasoning?.efforts) ? deepReasoning.efforts : []
+      const backToDeep = () => setView('deepModels')
+      const rows = [
+        h(OptionRow, {
+          key: 'back',
+          label: t('menu.back'),
+          hint: t('menu.deep.effort.back.hint'),
+          onActivate: backToDeep,
+        }),
+        h(OptionRow, {
+          key: 'deep-effort-default',
+          role: 'menuitemradio',
+          'aria-checked': deepEffort === undefined,
+          current: deepEffort === undefined,
+          label: t('menu.effort.default'),
+          hint: t('menu.effort.defaultHint'),
+          onActivate: () => {
+            // undefined = 清空 deepEffort（writeDeepEffort 写空串哨兵）
+            if (typeof onSelectDeepEffort === 'function') onSelectDeepEffort(undefined)
+            backToDeep()
+          },
+        }),
+      ]
+      for (const effort of efforts) {
+        rows.push(h(OptionRow, {
+          key: `deep-effort-${effort.id}`,
+          role: 'menuitemradio',
+          'aria-checked': effort.id === deepEffort,
+          current: effort.id === deepEffort,
+          label: effort.name,
+          hint: effort.description,
+          onActivate: () => {
+            if (typeof onSelectDeepEffort === 'function') onSelectDeepEffort(effort.id)
+            backToDeep()
+          },
+        }))
+      }
+      return rows
     }
 
     /**
@@ -2982,7 +3146,12 @@ window.__ModuleLoader__.load({
       // 早先菜单完全不显示 effort，用户既看不到也改不了，重选同模型还会被
       // 静默清空（写作侧已修，见 writeDeepBinding）。
       const deepEffort = effortOf(deepBinding)
-      const deepTitle = deepEffort === undefined ? deepDisplay : deepDisplay + ' · ' + deepEffort
+      // 【变更 2026-12-06 W4-I7】未指定等级时显式标注「模型默认」，与主选择的
+      // 推理等级行同款诚实口径：用户能看出深度思考跑的是模型默认强度，而不是
+      // 以为选过档。已指定时沿用 W1-F-11 的「· XX」格式（既有断言依赖它）。
+      const deepTitle = deepBinding === null || deepBinding === undefined
+        ? deepDisplay
+        : deepDisplay + ' · ' + (deepEffort ?? t('menu.effort.default'))
       pickRows.push(h(OptionRow, {
         key: 'deep-model',
         'data-testid': 'subagent-route-badge-deep-model',
@@ -3073,7 +3242,10 @@ window.__ModuleLoader__.load({
       const {
         sessionId, allowlist, allowlistEnabled, sessionRoutes, allowlistStatus, selectedRoute,
         // 【变更 2026-11-27 深度行可切换】新增 onSelectDeep：深度思考子菜单的写入通道
+        // 【变更 2026-12-06 W4-I7】新增 onSelectDeepEffort：深度思考推理等级
+        // （只改 deepEffort，provider/model 不动）
         selectedEffort, reasoningIndex, nameIndex, parentRoute, deepBinding, t, onSelect, onSelectDeep,
+        onSelectDeepEffort,
       } = props
       const [open, setOpen] = React.useState(false)
       const [hover, setHover] = React.useState(false)
@@ -3081,8 +3253,10 @@ window.__ModuleLoader__.load({
       const triggerRef = React.useRef(null)
       const menuRef = React.useRef(null)
       const [anchorRect, setAnchorRect] = React.useState(null)
-      // 菜单内部视图：'main' | 'models' | 'efforts' | 'deepModels'
+      // 菜单内部视图：'main' | 'models' | 'efforts' | 'deepModels' | 'deepEfforts'
       // 【变更 2026-11-27 深度行可切换】新增 'deepModels'：深度思考模型二级菜单
+      // 【变更 2026-12-06 W4-I7】新增 'deepEfforts'：深度思考推理等级下钻
+      // （对齐主选择的「模型 / 推理等级」双下钻；写入只改 deepEffort）。
       //
       // 为什么需要它：以前点模型就直接关闭菜单，用户想改思考强度还得重新打开。
       // 现在改成「模型」「推理等级」两个下钻入口（对齐官方主模型 UI），
@@ -3211,7 +3385,14 @@ window.__ModuleLoader__.load({
       } else if (view === 'efforts') {
         children.push(h(MenuGroup, { key: 'grp-efforts', label: t('menu.group.efforts') }, buildEffortRows({ currentReasoning, selectedEffort, currentRoute, t, onSelect, setView })))
       } else if (view === 'deepModels') {
-        children.push(h(MenuGroup, { key: 'grp-deep', label: t('menu.deep.group') }, buildDeepRows({ routes, deepBinding, nameIndex, t, onSelectDeep, setView })))
+        children.push(h(MenuGroup, { key: 'grp-deep', label: t('menu.deep.group') }, buildDeepRows({
+          routes, deepBinding, reasoningIndex, nameIndex, t,
+          onSelectDeep, onSelectDeepEffort, setView,
+        })))
+      } else if (view === 'deepEfforts') {
+        children.push(h(MenuGroup, { key: 'grp-deep-efforts', label: t('menu.group.efforts') }, buildDeepEffortRows({
+          deepBinding, reasoningIndex, t, onSelectDeepEffort, setView,
+        })))
       } else {
         children.push(...buildMainRows({
           routes, allowlistStatus, allowlistEnabled, selectedRoute, selectedKey, currentRoute,

@@ -116,7 +116,7 @@
 | `test-tier-inject.mjs` | tier-state 生命周期（记录 / 覆盖 / 过期 / 清除 / 非法输入 / 快照隔离 / reset）；`resolveEffectiveRoute` 档位分支（显式优先 / confirmed-tier 命中注入 / 档位不在白名单回退界面选择 / 档位压过界面选择 / effort 透传 / 形状非法诚实忽略）；真实 `installAutoRouteInjection` 接线（参数真的被替换 / 正控制不受影响 / 白名单外不注入） |
 | `test-tier-ledger.mjs` | 写入路径（有确认 → start 行带 tier/model）；向后兼容（旧格式行重放逐字不变）；过期不写（TTL 后 start 行 tier/model 为 null）；tier-state 全局回收 |
 | `test-tier-config.mjs` | tier-config 纯内存模块：常量 / set / read（TTL）/ readTierConfig / clear / 512 会话 FIFO + 每 128 次写全量清扫 |
-| `test-tier-command.mjs` | /tier 命令：解析 / 注册契约 / 查看 / 选择器 / 直接指定 / 继承 / 降级与真伪红线（含官方 `enabled:false` 白名单整体无效的 W4-04 用例） |
+| `test-tier-command.mjs` | /tier 命令：解析 / 注册契约 / 查看 / 选择器 / 直接指定 / 继承 / 降级与真伪红线（含官方 `enabled:false` 白名单整体无效的 W4-04 用例）/ effort 透出（【Issue#7 W1】回执与查看显示 `provider/model · effort=XX`，无 effort 不显示缀） |
 
 既有回归套件（`test.mjs` / `test-client.mjs` / `test-integration.mjs` / `test-contract.mjs` / `test-functional.mjs` / `test-late-service.mjs` / `test-concurrency-count.mjs`）在本波交付时全部通过；具体断言数以各套件实际输出为准。
 
@@ -223,8 +223,8 @@
 
 | 输入 | 行为 | 回执 |
 |---|---|---|
-| `/tier` / `查看` / `status` / 空输入 | 显示三档当前绑定（未绑定写「未设置（继承主代理）」） | success |
-| `/tier 深度`（deep/深度；standard/标准；cheap/fast/快速 同理） | 无第二参数 → 弹官方白名单选择器（`askWithDeadline` + `ASK_TIMEOUT_MS`；选项 = 「继承主代理（不指定）」在首位 + 白名单逐条） | 选中 → `「深度思考档」已绑定：provider/model（本会话，不改变当前模型）`；选「继承主代理」→ `已清除深度思考档绑定（继承主代理）` |
+| `/tier` / `查看` / `status` / 空输入 | 显示三档当前绑定（未绑定写「未设置（继承主代理）」；已绑定行按 `provider/model · effort=XX` 显示，白名单条目未配 effort 时只显示 `provider/model`） | success |
+| `/tier 深度`（deep/深度；standard/标准；cheap/fast/快速 同理） | 无第二参数 → 弹官方白名单选择器（`askWithDeadline` + `ASK_TIMEOUT_MS`；选项 = 「继承主代理（不指定）」在首位 + 白名单逐条，label 为 `provider/model · effort=XX`） | 选中 → `「深度思考档」已绑定：provider/model（本会话，不改变当前模型）`（白名单条目带 effort 时写作 `provider/model · effort=XX`）；选「继承主代理」→ `已清除深度思考档绑定（继承主代理）` |
 | `/tier 深度 provider/model` | 按**第一个 `/`** 分割；必须命中官方白名单，否则 error 列出可用清单 | 命中 → 绑定回执；不命中 → `未绑定、档位配置未更改` |
 | `/tier 深度 继承`（`inherit`/`off` 作第二词） | 只清除该档（内存 + 徽标字段） | `已清除深度思考档绑定（继承主代理）` |
 | `/tier 继承` | 清除全部三档（内存 + 徽标九键） | `已清除全部档位绑定（继承主代理）` |
@@ -234,6 +234,7 @@
 - **双写**：绑定成功 → `setTierBinding`（状态源）+ `syncTierBinding`（徽标 tier* 字段镜像）；清除 → `clearTierBinding` + `clearTierBindingFields`。徽标失败不改变命令成败，回执追加 `；⚠ 徽标绑定同步失败（reason）`。
 - **注册契约**：`name: 'tier'`、`description: '配置子代理各档位使用的模型（深度/标准/快速），从官方白名单选择'`、`input.hint: '深度 | 标准 | 快速 | 继承 | 查看'`（中文 hint）。旧英文参数（deep/standard/cheap/fast/inherit/status）保留为别名。
 - **降级纪律不变**：commands 缺失静默、register 抛错 warn 一次、handler 异常折成 `档位操作失败：…` 的 error 回执、不登记 ctx.effect / 不新增 ctx.on。
+- **effort 透出（【Issue#7 W1】）**：官方白名单条目可带 `effort`（思考强度）字段；`/tier` 绑定它时一并记入 tier-config 的 route 与徽标 `tier*Effort` 字段。回执、查看、选择器选项、可用清单统一按 `provider/model · effort=XX` 展示；条目未配 effort 时只显示 `provider/model`，不拼「effort=」空缀。**未指定 effort 时子代理跑模型默认思考强度**——绑定只记 provider/model，注入侧不传 `reasoning_effort`（这不是「低强度」，也不是命令层补的默认值）；只有绑定真的带 effort 时注入侧才透传（见 §5 优先级 2）。`/tier 深度 provider/model` 的输入形状仍只收 provider/model（effort 随白名单条目自动带入），所以用法提示里的「可直接指定」示例保持该形状。
 
 ### 徽标绑定字段四件套（`lib/badge-sync.mjs` 增量）
 
@@ -247,7 +248,7 @@
 ### 测试
 
 - `test-tier-config.mjs`（**45** 断言）：§1 常量与零依赖零 I/O（3）、§2 setTierBinding（11）、§3 readTierBinding TTL（7）、§4 readTierConfig（7）、§5 clear（6）、§6/§7 清场与会话隔离（5）、§8 边界（512 FIFO / 清扫 / 三份常量一致性）。
-- `test-tier-command.mjs`（**82** 断言）：§1 parseTierAction（11）、§2 注册契约（7）、§3 查看（5）、§4 选择器（14）、§5 直接指定（7）、§6 继承（7）、§7 降级与真伪红线（15 + W4-04 enabled:false 2 条）、§8 徽标绑定读取。
+- `test-tier-command.mjs`（**93** 断言）：§1 parseTierAction（11）、§2 注册契约（7）、§3 查看（5）、§4 选择器（14）、§5 直接指定（7）、§6 继承（7）、§7 降级与真伪红线（15 + W4-04 enabled:false 2 条）、§8 徽标绑定读取（14）、§9 effort 透出（11，【Issue#7 W1】回执 / 查看 / 选择器 / 可用清单 / 用法提示）。
 - `test-badge-sync.mjs`（65 断言 = 既有 44 + 新增 §7.1–§7.21）：字段四件套的行为 / 哨兵 / 脏值 / 降级。
 - `test-integration.mjs` §11/§14 文件集断言 20 → 21（【变更 2026-11-27 档位配置】/ plan-first 增模块；当前 lib/ 共 21 个源文件，测试按实际文件集核对）。
 
