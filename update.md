@@ -4,6 +4,20 @@
 
 ---
 
+## 1.1.4-dev 追加（F7a 阻塞式工具前置声明纪律）— 2026-12-07
+
+**提交**：随本批提交回填。
+
+**内容**：AGENTS.md 三节补「阻塞式工具前置声明」1 条 bullet（38→39 条）。依据：2026-12-07 lead 调 ask_user_question 阻塞 2 小时 25 分未退出未声明（用户截图质问）。源码定性：插件闸 90 秒提问超时（facts-store.mjs ASK_TIMEOUT_MS）只覆盖 suggest_concurrency 与确认链；宿主 ask_user_question 属 legacy 阻塞 schema（无 timeout 字段，等待本无限期——timed 模式的 120 秒 pending 语义本机不生效）。纪律：调用前先发普通消息声明；能等答案的优先普通消息提问并结束本轮；仅必须当场拿到答案才用阻塞工具。
+
+**测试**：纯文档改动；锚 113/113、test.mjs 1752/0 复跑零回归；既有 38 条零改动（逐字节核验）。
+
+**路由对账**：deepseek-flash·effort=max 显式三件套，一致。
+
+**宿主报修**：ask_user_question legacy 阻塞 schema 无超时退出与 pending 语义（建议文本见 reports/fix-f7a-blocking-tool.md 2.8，待用户提交 DSH 官方）。
+
+---
+
 ## 1.1.4-dev（F1-F6 修复 + 收尾批次，未发版）— 2026-12-07
 
 **版本档位**：1.1.4-dev（对应版本徽标档位；未发版，package.json 仍为 1.1.1，发版另批）。
