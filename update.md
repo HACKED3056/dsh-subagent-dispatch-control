@@ -10,7 +10,7 @@
 
 **日期**：2026-12-07（Asia/Shanghai）。
 
-**提交 hash**：待 lead 落笔（本条目随本批提交入库，提交后由 lead 回填本批 commit hash；提交前不预填，不编造）。
+**提交 hash**：`e1e75b4`（已推送 fd2f530..e1e75b4；本条目随该提交入库，hash 由 lead 在提交后回填）。
 
 **批次内容**（八类，一句话一条）：
 
@@ -29,7 +29,7 @@
 
 **路由对账**：本批修复层 9 路 + 收尾层 4 路 + 审计层 4 路共 17 路，计划档均为 provider=magpie / model=auto/deepseek-flash / reasoning_effort=max 显式三件套，实际档与计划一致（单路派发无回执模型档行可核的工位如实标注未核）；R 汇总工位计划档 glm-5.3（终审纪律档），实际 magpie/auto/glm-5.3-flash、effort 未传（subagent_glm 实例固化），一致；备注：派发回执显示父路由 minimax-m4 属插件读不到实例 agentOptions 的已知显示局限（P1-3），非本批路由偏离。
 
-**部署状态**：待 lead 落笔（本批提交后按 AG-43 同步 ~/.dsh/plugins/dsh-subagent-dispatch-control，宿主重启生效；提交前不部署）。
+**部署状态**：15 文件已同步 ~/.dsh/plugins（sha 全 MATCH，备份 .bak-1.1.4-20261207-1928，语法检查全 OK）；宿主重启后生效（本批提交后按 AG-43 同步 ~/.dsh/plugins/dsh-subagent-dispatch-control，宿主重启生效；提交前不部署）。
 
 ---
 
