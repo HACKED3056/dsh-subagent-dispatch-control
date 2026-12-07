@@ -18,7 +18,7 @@
 **命令**：
 
 - `/tier` —— 会话级档位命令：编辑各档位绑定的模型（详见下文「档位路由」的 `/tier` 会话级命令）。
-- `/dispatch <任务描述>`（别名 `/parallel`、`/team`、`/cc`）—— **用户主动启动并发流程**的规范入口（不走模型判断）：按任务评分进入 plan-first 计划模式（建议 N 路）；计划批准后按计划正文的显式路数放行，无 commands / planMode 的旧宿主回退到并发确认卡。
+- `/dispatch <任务描述>`（别名 `/parallel`、`/team`、`/cc`）—— **用户主动启动并发流程**的规范入口（不走模型判断）：按任务评分进入 plan-first 计划模式（建议 N 路）；计划批准后按计划路数放行（显式路数优先；无显式路数时按计划结构中标注并发的阶段的 DAG 源节点数推断，推断不出则 1 路且不授权），无 commands / planMode 的旧宿主回退到并发确认卡。
 
 **部署要点（重要）**：合并包只保留**一个** loader 条目，条目 id 仍是 `subagent-route-badge`（不是新包名）——`dsh-settings` 用条目 id 当 namespace，改了会让 01 既有会话路由数据读不到；`name` 指向新包名。`dsh.client.inject` 必须含 `@deepseek-ai/dsh-client-locale`，否则 `ctx.locale` 缺失会让徽标静默消失（面板仍正常）。
 
@@ -300,10 +300,10 @@ list_subagent_models： 已注册 ✓
 2. **提交计划**：模型调官方 `exit_plan_mode` 工具提交，官方弹 Plan review 卡；
    `installPlanGate`（`lib/index.js` 接线，`tools/execute` 瀑布监听）在提交成功后
    解析计划文本里的显式路数（`inferLanesFromPlan` 覆盖「并发 N 路」「N 路并发」「第一波 N 个」
-   等表达；**解析不到显式路数一律按 1 路保守执行，推荐值只提示、绝不进入授权**，见 NEW-1），
-   写入计划批准表（含 `lanesSource`：explicit / serial / unparsed）；计划正文**显式** ≥ 2 路时
-   才顺带 `markConcurrencyConfirmed`（既有并发闸按该上限放行）；显式串行/单路计划会把该会话
-   既有并发确认只降不升地收紧到 1 路；
+   等表达）；**无显式路数时按计划结构推断**（须有「计划结构：」段且阶段标注并发，按该阶段 DAG 源节点数、
+   多阶段取最大不累加；`lanesSource`：explicit / serial / structure / unparsed，结构来源如实标注），推断不出或
+   推断为 1 时不授权（推荐值只提示，见 NEW-1）；计划正文显式或结构推断 ≥ 2 路时才顺带 `markConcurrencyConfirmed`
+   （既有并发闸按该上限放行）；显式串行/单路计划会把该会话既有并发确认只降不升地收紧到 1 路；
 3. **用户批准后**：官方把 `planMode` 置 `active=false`；模型再次调用
    `suggest_concurrency` 时读到计划批准（`readPlanApproval`），**读后即焚**
    （`consumePlanApproval`），返回「计划已批准：按计划并发 N 路执行」回执，
@@ -347,7 +347,7 @@ commands 在但执行失败 → 继续尝试 planMode 服务，再不行回退�
 
 - `ask: false` 纯咨询调用**永不触发**计划模式（在更早的分支已返回，只读不变）；
 - 一次计划批准只放行**一轮**并发；要再并发，重新 `/plan` → 提交 → 批准；
-- 计划文本 / intent 都没有显式路数时按 1 路（串行）放行，不臆造路数；
+- 计划文本 / intent 都没有显式路数时：计划结构可解析且阶段标注并发 → 按该阶段 DAG 源节点数推断（多阶段取最大、不累加，来源标注为结构推断）；推断不出或推断为 1 → 按 1 路（串行）放行、不授权，不臆造路数；
 - 旧宿主既无 `planMode` 服务也无 `commands` 服务（或命令执行失败）
   → 全部计划分支跳过，**降级为改造前的旧确认卡路径**，行为逐字不变；
 - `lib/plan-gate.mjs` 纯内存、零 I/O；全部入口 try/catch 静默降级；
@@ -829,7 +829,7 @@ Team 模式：未开启 → 并发仍可行，但各自独立、无任务板依�
 | — | 路由可服务性预检**由官方 `preflightChildLlmRoute` 负责**（插件不再自带预检模块；原 §35 真宿主用例与集成测试 §17 已随该模块删除） |
 | 36 | **并发确认闸**（round-7 生命周期语义 + round-11 真实时序）：串行永不拦、同批并发未确认必拦（**含工具体 emit 前 await 深度的真实竞态**，见 [36] 新增 15 条）、逐条重发不能绕过、已确认放行、非委派工具不拦、无 session 标识放行、`enabled:false` 关闭、多 session 隔离、`ask:false` **不**解锁、卸载清理已接线、**回滚只回收本次调用的 run（owner 归属，兄弟 run 不被误删，见 [37] 新增 8 条）** |
 | 37 | **进度面板硬闸**（round-8）：单路派发放行（防误伤）、真并发且本轮无 `todo_write` 必拦、已写 todo 放行、`turn/start` 重置状态、非委派工具不拦、`enabled:false` 关闭、多 session 隔离、缺 todo 时注入提醒、卸载清理已接线 |
-| 3b | **plan-first 并发闸**（`test-plan-gate.mjs` 127 断言）：意图记录/覆盖/过期/重置、计划路数解析（中文多式/英文/无/非正数 / 串行语义优先）、`approved === true` 才写批准（取消/报错/未知形状一律不写、作废旧批准）、**解析不到显式路数一律按 1 路保守执行（推荐值只提示，NEW-1）**、批准读后即焚、exit_plan_mode 提交后 next 恰一次、显式计划 ≥2 路经 `markConcurrencyConfirmed` 解锁、串行计划只降不升收紧、disposer 摘除监听器、commands 优先 + `planSeedLineOf` 种子文本（原任务/并发建议/依据/结尾句、占位、oneLine、2000 码点截断、代理对安全）、planMode 降为 legacy 兜底 |
+| 3b | **plan-first 并发闸**（`test-plan-gate.mjs` 419 断言）：意图记录/覆盖/过期/重置、计划路数解析（中文多式/英文/无/非正数 / 串行语义优先）、`approved === true` 才写批准（取消/报错/未知形状一律不写、作废旧批准）、**无显式路数时按计划结构推断（多阶段取最大、不累加），推断不出或推断为 1 时按 1 路保守执行、不授权（推荐值只提示，NEW-1）**、批准读后即焚、exit_plan_mode 提交后 next 恰一次、显式或结构推断 ≥2 路经 `markConcurrencyConfirmed` 解锁、串行计划只降不升收紧、disposer 摘除监听器、commands 优先 + `planSeedLineOf` 种子文本（原任务/并发建议/依据/结尾句、占位、oneLine、2000 码点截断、代理对安全）、planMode 降为 legacy 兜底 |
 
 ### 集成测试覆盖（单元测试抓不到的场景）
 

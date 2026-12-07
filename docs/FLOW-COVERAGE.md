@@ -59,7 +59,7 @@ reason = "no --flow-evidence file; run dsh-flow-collect.mjs and re-run the audit
 | F1 | 全新安装：apply 注册 3 个工具（`test-functional.mjs:435`，B2 后含 send_interrupt） | 18 | J1 | J4 | apply 注册 2 个工具、名称/顺序、描述声明、`isConcurrencySafe`、三个事件监听器、apply 只注册一次投影 |
 | F2 | check_subagent_selection 正常路径：6 个字段齐全、结论正确（`:471`） | 9 | J4 | — | Team 模式、主代理路由、界面选择、本次将使用、白名单条数/内容、结论 |
 | F3 | 界面选择生效：「本次将使用」=== 界面选择的路由（`:489`） | 4 | J3 | J4 | settings namespace 的 UI 选择被读到并按界面选择展示 |
-| F4 | 显式传 provider/model：显示「显式指定」并通过白名单校验（`:506`） | 4 | J4 | — | 显式路由标注与白名单内通过 |
+| F4 | 显式传 provider/model：显示「手动指定」并通过白名单校验（`:506`） | 4 | J4 | — | 显式路由标注与白名单内通过 |
 | F5 | 白名单外显式路由：报告「委派会被拒绝」警告（`:526`） | 2 | J4 | — | 白名单外警告结论与原文 |
 | F6 | 无策略降级：显示「本会话未记录策略」且不抛错（`:548`） | 3 | J3 | J7 | 投影/设置/Team 服务全缺失时不抛错、诚实降级、不补偿注册 |
 | F7 | suggest_concurrency 四种典型任务：mode / concurrency / batches / efficiency 精确（`:566`） | 17 | J4 | — | 四类任务的机制、并发数、分批、效率、模型档 |
@@ -141,7 +141,7 @@ test/test-functional.mjs
   ✓ F1 全新安装：apply 注册 3 个工具（B2 后含 send_interrupt）（18 条断言）
   ✓ F2 check_subagent_selection 正常路径：6 个字段齐全、结论正确（9 条断言）
   ✓ F3 界面选择生效：「本次将使用」=== 界面选择的路由（4 条断言）
-  ✓ F4 显式传 provider/model：显示「显式指定」并通过白名单校验（4 条断言）
+  ✓ F4 显式传 provider/model：显示「手动指定」并通过白名单校验（4 条断言）
   ✓ F5 白名单外显式路由：报告「委派会被拒绝」警告（2 条断言）
   ✓ F6 无策略降级：显示「本会话未记录策略」且不抛错（3 条断言）
   ✓ F7 suggest_concurrency 四种典型任务：mode / concurrency / batches / efficiency 精确（17 条断言）

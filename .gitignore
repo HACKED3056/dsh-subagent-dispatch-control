@@ -6,4 +6,7 @@
 
 # 测试脚本（开发态，不入库；归档见 D:/桌面/历史归档-测试-1.1.0.zip）
 /test/
-/scripts/
+/scripts/*
+# 变更日志机检脚本与测试数字生成器：AGENTS.md 第五节引用它们，不入库则引用悬空（2026-12-07 用户裁决入库）
+!/scripts/pre-commit.mjs
+!/scripts/test-counts.mjs

@@ -261,7 +261,7 @@
 1. 模型调 `suggest_concurrency`（默认 ask:true）→ `ctx.get('planMode')` 可用且无计划批准：
    - 未在计划模式 → `notePlanIntent` 记录计划意图（含 `display.recConcurrency` 推荐路数）+ `planMode.set(agent, true)`，返回「已进入计划模式」引导文案（目标 / 拆分 / 每路执行者 / 每路写入范围 / 验收），其中「每路执行者」须同时写明每路模型档（provider/model/effort；未写明按 tier 绑定档执行）；
    - 已在计划模式（`active` / `pending`）→ 返回「请先完成计划并用 `exit_plan_mode` 提交审核」，不弹卡。
-2. 模型调官方 `exit_plan_mode` 提交 → `installPlanGate`（`lib/index.js` 接线，`tools/execute` 瀑布监听）在提交成功后写计划批准：**路数只来自计划正文的显式路数**（`inferLanesFromPlan` 覆盖「并发 N 路」「N 路并发」「第一波 N 个」等；**解析不到显式路数一律按 1 路保守执行，推荐值只提示、绝不进入授权**）；显式串行/单路 → 1 路且不解锁；计划正文**显式** ≥ 2 时顺带 `markConcurrencyConfirmed(agent, lanes)`——既有并发闸按该上限放行（与 §6 台账 / §5 注入共用 gate.mjs 同一张确认表）；串行计划会把既有确认只降不升地收紧到 1 路。intent 随即清空。
+2. 模型调官方 `exit_plan_mode` 提交 → `installPlanGate`（`lib/index.js` 接线，`tools/execute` 瀑布监听）在提交成功后写计划批准：**路数按优先级取显式路数 > 显式串行/单路 > 计划结构推断**（`inferLanesFromPlan` 覆盖「并发 N 路」「N 路并发」「第一波 N 个」等；无显式/串行语义时按计划结构推断——须有「计划结构：」段且阶段标注并发，按该阶段 DAG 源节点数、多阶段取最大不累加，`lanesSource='structure'` 如实标注、不冒充用户明示）；显式串行/单路 → 1 路且不解锁；**显式或结构推断 ≥ 2 时**顺带 `markConcurrencyConfirmed(agent, lanes)`——既有并发闸按该上限放行（与 §6 台账 / §5 注入共用 gate.mjs 同一张确认表）；推断不出或推断为 1 → 按 1 路保守执行、不授权（推荐值只提示）；串行计划会把既有确认只降不升地收紧到 1 路。intent 随即清空。
 3. 用户在官方 Plan review 卡批准 → 官方置 `planMode` `active=false` → 模型再次调 `suggest_concurrency`：读到批准（`readPlanApproval`）→ `consumePlanApproval` 读后即焚 → 返回「计划已批准：按计划并发 N 路执行」+ 深度思考模型注（`readTierConfig` 的 deep 绑定，与 §11 配置同源）→ 不再弹旧卡，并发按计划路数执行。
 
 ### 纪律与降级

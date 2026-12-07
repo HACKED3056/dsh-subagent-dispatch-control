@@ -212,7 +212,7 @@ P1-2 修好后这句才为真。✅ 补一句：读路径**绝不注册**，服�
 | F1 | 全新安装：`apply` 注册 3 个工具（suggest_concurrency + send_interrupt，B2 后） | 名字精确、描述的「纯只读」与实现一致 |
 | F2 | `check_subagent_selection` 正常路径 | 6 个字段齐全、结论行正确 |
 | F3 | 界面选择生效 | 「本次将使用」=== 界面选择的路由 |
-| F4 | 显式传 provider/model | 报告显示「显式指定」并做白名单校验 |
+| F4 | 显式传 provider/model | 报告显示「手动指定」并做白名单校验 |
 | F5 | 白名单外显式路由 | 报告给出「委派必然被拒」的警告 |
 | F6 | 无策略降级 | 「本会话未记录策略」且不抛错 |
 | F7 | `suggest_concurrency` 四种典型任务 | mode / concurrency / batches / efficiency 精确 |
