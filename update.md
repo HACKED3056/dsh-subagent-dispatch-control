@@ -4,6 +4,43 @@
 
 ---
 
+## 1.1.4-dev 追加（TEST-DOC 测试文档化与缺口补全，未发版）— 2026-12-08
+
+**版本档位**：1.1.4-dev（未发版；package.json 仍 1.1.1）。
+
+**日期**：2026-12-08（Asia/Shanghai）。
+
+**提交 hash**：随本批提交回填。
+
+**批次内容**（六阶段；本批**不改 lib/ 与 client.js**，无插件代码改动）：
+
+1. 盘点 I1-I6：29 个 `lib/*.mjs` + `lib/index.js` + `client.js` + `scripts/pre-commit.mjs` + `scripts/test-counts.mjs` + `test/support.mjs` 全覆盖（`locale/*.json` 间接覆盖注明），登记 **122 项缺口**（闸族 10 / 档位路由 23 / 工作流命令 24 / 运行时台账 18 / 通知徽标 14 / 客户端脚本 33）。
+2. 补缺口 G1-G6：新建 6 个独立可跑 gap 套件 `test/test-gap-{gates,tier,workflow,runtime,notice,client}.mjs`（**616 新断言**），各域既有套件零回归。
+3. R 全量回归：28 次运行（`test:all` 20 命令 + 显式补跑 `test-command-dispatch` / `test-harness` + 6 个 gap 套件）三方对账，差异清单 D1-D8。
+4. V 变异闸：M114-M117 入组（锚 113 → 117）+ 全量闸验收（口径见「遗留」）。
+5. M 总文档：`test/TEST-PLAN.md`（729 行，十章）+ `reports/testdoc-merge.md`（169 行）。
+6. F 独立终审：`reports/final-review-testdoc.md`，**GO**。
+
+`test/` 全部 gitignored：TEST-PLAN.md、gap 套件、coverage 片段仅本机开发态，不入库。
+
+**测试**：R 28 次运行全 rc0、0 失败；归一总断言 **6456 通过 / 0 失败**（test:all 自报 5497 + command-dispatch 95 + gap 519，口径归一后 6456）；gap 套件 616（58/64/125/44/144/181）逐项一致；V 分批聚合 **6/6 批各自 rc0**，汇总 117/117 被抓、0 未生效 / 0 环境失败 / 0 未抓到、117/117 锚「lib 指纹与初始一致 + 还原复跑全绿」、每批污染检查全通过、重试留痕 3 次（M37 / M38 / M54，均第一次红或崩 → 重试全绿）；`node test/test-mutation.mjs --check-anchors` **117/117**；F 独立复核（亲跑 28 次运行 + 20 个模块矩阵抽查 + 写域越界 0 项）GO。
+
+**锚号变化**：113 → 117（M114-M117：F8 围栏跳过分支 / 契约双表示引导；F9 摘要捕获 / 树渲染）。
+
+**路由对账**：I/G/R/V/M 实现工位 = `magpie/auto/deepseek-flash · effort=max` 显式三件套，一致。F 终审用 `subagent_glm`：回执实际档 `magpie/qoder-cn/mmodel_latest · effort=max`（继承主代理，界面选择 deepseek-flash 未生效），与计划 glm 档不一致；插件读不到该实例 agentOptions，实际模型未能确证，已向用户披露并按用户「默认即可」放行。
+
+**部署状态**：无 lib/ 与 client.js 改动 → 无部署；宿主未重启。
+
+**遗留**：
+
+- V 验收口径由「单进程全量 rc0」改为「分批聚合」（lead 仲裁 + 用户同意）：四次环境性终止——run7 停 21/117（机制未定，与 GPU RTD3 事件相隔 100 秒未证因果）、run8 停 6/117（宿主重启回收）、run9 停 57/117（合盖进入新型待机 + 任务计划程序默认电源策略）、run10 停 28/117（用户误关可见 cmd 窗口致 `^C` / 0xC000013A）。
+- D7：`package.json` 的 `test:all` 缺 `test-command-dispatch` 与 `test-harness`（只记录，未改）。
+- D8：6 个 gap 套件未登记 `scripts/test-counts.mjs` 的 SUITES 与 `package.json` 的 `test:all`（只记录，未改）。
+- F 记录级 6 条：节级归因 3 处混合节口径偏差（completion [39] 记 29 实测 27、stuck [43] 记 132 实测 137、tools [60] 记 57 实测 59）、并发 352 来源清单含 X11/X15 但求和不含、integration / functional 若干语义子集未逐条机械核验、D7 / D8、update.md 回填、mutation-gate.md 头部状态行时序歧义（已补指针）。
+- 疑似缺陷只记录未修：O-G1-01（`createGateState` 未注入 ledger 时探针 TypeError）、B-I2-01（tier-config / tier-state 512 FIFO P3）、通知族 B1 / B6、badge B2 / B3、P3-10（`client.js:34` 注释 160 键 vs 实测 173）。
+
+---
+
 ## 1.1.4-dev 追加（F9 树节点职责摘要）— 2026-12-08
 
 **提交**：随本批提交回填。
