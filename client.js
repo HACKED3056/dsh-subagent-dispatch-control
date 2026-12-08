@@ -31,7 +31,8 @@
  *   失败不得让另一侧连槽位都注册不上（硬约束 4：静默降级）。
  *
  * ── 测试面 ────────────────────────────────────────────────
- * - __test 里 02 的 160 个键**原样**保留（套件按原键取值）；
+ * - __test 里 02 的 173 个键**原样**保留（套件按原键取值；合并后顶层 __test
+ *   另加 __badge，共 174 键——2026-12-08 P3-10 实测口径，旧注释「160」是漂移）；
  * - 另加 __badge（01 的内部接缝：原插件对象 inject/apply），不删改既有键；
  * - 01 的 locale 文案在 locale/{zh,en}.json（文件名与 NS 未变），icon.svg 取 01 的。
  */
@@ -3977,6 +3978,15 @@ window.__ModuleLoader__.load({
    官方 .menu 同样写 position:fixed。
    定位策略：向下展开 —— top: anchor(bottom) + 8px，右边缘对齐 anchor(right)。 */
 .tp-menu{box-sizing:border-box;position:fixed;position-anchor:var(--tp-anchor);top:calc(anchor(bottom) + 8px);right:anchor(right);bottom:auto;left:auto;z-index:1100;width:max-content;min-width:240px;max-width:min(420px,calc(100vw - 24px));max-height:min(420px,calc(100vh - 96px));overflow:auto;padding:6px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-elevated,#252528);box-shadow:0 8px 28px rgba(0,0,0,.34);color:var(--dsw-alias-label-primary,#ddd);font-size:12px;line-height:18px}
+/* 封顶必须再用 id 选择器写一遍：宿主皮肤 dsh-claude-style 会注入
+   body[data-dsh-claude-style] [role="dialog"]:not(...)（特异性 0,3,1），
+   把 max-width 改成 calc(var(--dsh-claude-page-width,100vw) - 48px)、
+   max-height 改成 calc(var(--dsh-claude-page-height,100vh) - 48px)；
+   它压过上面的 .tp-menu（0,1,0），封顶整条失效（2026-12-08 活体实测：
+   computed max-width=978.4px、max-height=554.4px，面板 553x417 近全屏）。
+   #tp-menu-body 特异性 1,0,0 直接压过皮肤规则，且不需要 !important。
+   残余风险：皮肤若改用 !important 或更高特异性，本封顶会再次失效。 */
+#tp-menu-body{max-width:min(420px,calc(100vw - 24px));max-height:min(420px,calc(100vh - 96px))}
 /* 不支持 CSS Anchor Positioning 的老宿主：退回右上角固定位置（近似页头），
    至少不会掉到文档流末尾。 */
 @supports not (position-anchor: --tp) {
@@ -4012,7 +4022,10 @@ window.__ModuleLoader__.load({
 .tp-paused .tp-text{color:var(--dsw-alias-label-tertiary,#888)}
 .tp-stale-tag{margin-left:4px;font-size:10px;color:var(--dsw-alias-label-caption,#999);white-space:nowrap}
 .tp-completed .tp-dot{background:var(--dsw-alias-state-success-primary,#22a06b)}
-.tp-text{min-width:0;font-size:11px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 长文本换行（2026-12-08 用户反馈：单行横排把面板撑到近全屏宽）。
+   白空格恢复正常，长词/无空格串用 overflow-wrap:anywhere 强制断行；
+   不再用 nowrap + ellipsis + overflow:hidden 做单行截断。 */
+.tp-text{min-width:0;font-size:11px;line-height:16px;overflow-wrap:anywhere;white-space:normal}
 .tp-completed .tp-text{color:var(--dsw-alias-label-tertiary,#888);text-decoration:line-through}
 /* 分区（当前/最近派遣 / 共享任务 / 本轮计划）：三节常驻，分隔线区分小节。
    三节顺序由渲染端固定：当前/最近派遣 → 共享任务 → 本轮计划。 */
@@ -10548,7 +10561,7 @@ window.__ModuleLoader__.load({
         try { badge.apply(ctx) } catch { /* 徽标区装配失败：不影响面板区 */ }
         try { panel.apply(ctx) } catch { /* 面板区装配失败：不影响徽标区 */ }
       },
-      // 面板区 __test 原样展开（02 的 160 个键一个不少、名值不变）。
+      // 面板区 __test 原样展开（02 的 173 个键一个不少、名值不变；顶层 174 键含 __badge）。
       __test: {
         ...panel.__test,
         // 【M2 新增】徽标区内部接缝：01 原本没有 __test，合并后把它的插件对象

@@ -4,6 +4,41 @@
 
 ---
 
+## 1.1.4-dev 追加（A 类修复：缺陷 / 工具 / UI，未发版）— 2026-12-08
+
+**版本档位**：1.1.4-dev（未发版；package.json 版本号不变，待 B 类批后统一发版）。
+
+**日期**：2026-12-08（Asia/Shanghai）。
+
+**提交 hash**：随本批提交回填。
+
+**批次内容**（W1-W7 七路修复 + R/V/D/F 四段验收，TEST-DOC 批次收官遗留的 A 类全修）：
+
+1. **W1**（O-G1-01）：`lib/gate-state.mjs` 补默认 `NOOP_LEDGER`（getEpochDiskState→null、append 系列→false 的「磁盘层不可用」既有降级语义）+ JSDoc；生产路径（gate.mjs 恒注入）行为逐字等价。
+2. **W2**（B-I2-01，用户裁决 LRU）：`lib/tier-config.mjs` 与 `lib/tier-state.mjs` 的 512 容量写入口改「先删再设」——更新已存在键刷新最近使用序，容量与淘汰口径不变。
+3. **W3**：`lib/notice.mjs` B1（installResultDiagnostics 返回 disposer）+ B6（SPAWN_ROUTE_SOURCES 纳入 confirmed-tier）；`lib/badge-sync.mjs` B2（syncTierBinding 校验 tier∈deep/standard/cheap）+ B3（readTierBindings 脏 entry→undefined）；G5b-N09-2/N09-4 用例同步新语义。
+4. **W4**（面板）：`client.js` 新增 `#tp-menu-body` 封顶规则（ID 特异性 1,0,0 压过宿主皮肤 dsh-claude-style 的 0,3,1，无 !important）+ `.tp-text` 改 `overflow-wrap:anywhere;white-space:normal`（去 nowrap/省略号）；P3-10 注释 160→173。根因经活体诊断：宿主皮肤 `calc(--dsh-claude-page-width - 48px)` 覆盖了 `.tp-menu` 原封顶（computed 978.4px/554.4px 实证），非注入丢弃。
+5. **W5**（D7/D8）：package.json `test:all` 20→28（补 command-dispatch/harness/6 gap）；scripts/test-counts.mjs SUITES 21→28 + 零断言套件特判（仅 rc0 且无汇总行记 0/0/0，解析失败仍判异常）；TEST-PLAN 三处混合节注记 + 并发 352 口径；lead 授权跨写域改 gap-client 9 条硬编码期望。
+6. **W6**（工具）：test-mutation.mjs 加 `--results-file=<jsonl>`（每锚 appendFileSync 落盘，含 anchorHash/suitesHash/runId）+ `--resume`（跳过可信完成锚；五类漂移校验拒绝 rc=2；撕裂行容忍重跑该锚）+ `--from/--to` 区间 + `--help`；SUITES 21→27（+6 gap，不含 harness）；计划任务电源参数文档化。
+7. **W7**（B1 闭环）：`lib/index.js` 接住 installResultDiagnostics 的 disposer 并并入既有 ctx.effect 闭包（effect 计数 6/9/5 与标签逐字不变，catch 分支同时回收两个 disposer）。
+
+**测试**：test.mjs 1752/0；test:all 28 套件两轮 rc0 / 0 失败（R 实测）；gap 6 套件 537 通过 / 0 失败（64/71/125/44/52/181 check 口径，静态 274）。**双口径**（本批起分列、严禁相加；上一批「gap 616」为口径混用，本条目即勘误——静态断言 144 混入五个 check 数，既非 check 合计 537 亦非静态合计 274，结论不受影响）：汇总行 check 数 28 套件合计 **6136**；静态 `assert.` 行数合计 **1756**。V：锚 **117 → 127**（M118 gate-state / M119-M120 LRU / M121-M124 B1·B6·B2·B3 / M125-M126 面板 / M127 index.js 接线），SUITES 27，**四路并发分区全量**（p1=M1-32/p2=M33-64/p3=M65-96/p4=M97-127，各 rc0，并集不重叠恰为 1..127）——**127/127 被抓、0 未生效/环境失败/未抓到、还原复跑全绿、污染检查全过、重试留痕 3 次**（M65/M106/M127 均环境性性能断言重试全绿）；墙钟 **51 分 56 秒**（单跑外推 2.7 小时，加速约 3 倍）；`--check-anchors` **127/127**。F 独立终审（glm-5.3-flashx）：修法证据复核 15 处、复跑全绿、新锚抽查 8 个无假锚、写域越界 0，**GO**。
+
+**锚号变化**：117 → 127（M118-M127，来源逐锚见 reports/mutation-gate.md §六）。
+
+**路由对账**：W1-W7/R/V/D 均为 `magpie/auto/deepseek-flash · effort=max` 显式三件套，一致；F 为 `magpie/auto/glm-5.3-flashx · effort=max` 显式三件套（回执与计划档一致）。
+
+**部署状态**：本批改 lib/ 与 client.js → 部署至 ~/.dsh/plugins/dsh-subagent-dispatch-control（sha 核对）；**宿主重启后生效**，面板修复（封顶+换行）需重启后活体验证（触发器右溢出 57px 为宿主皮肤布局问题，未修，待用户反馈）。
+
+**遗留**（详见 reports/final-review-a.md 五）：
+
+- P3 观察项：`lib/notice.mjs` 孤儿检测三张表仍 FIFO（W4-25 历史决策自洽），与 W2 LRU 方向并存，是否统一待裁决。
+- W4 记录：宿主皮肤使触发器右边缘超出视口 1026（菜单右溢出约 57px），非本插件改动，未修。
+- B 类（纪律与机制增强：AGENTS.md 四条纪律、卡死存活信号进模型上下文、worker spawn、worktree 并行、变异闸并行化沉淀）为下一批。
+- 面板活体验证依赖部署 + 宿主重启（用户操作）。
+
+---
+
 ## 1.1.4-dev 追加（TEST-DOC 测试文档化与缺口补全，未发版）— 2026-12-08
 
 **版本档位**：1.1.4-dev（未发版；package.json 仍 1.1.1）。

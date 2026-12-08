@@ -1,10 +1,15 @@
 #!/usr/bin/env node
 /**
- * test-counts.mjs —— 包内 21 套件（02 的 19 + 徽标 2）实跑计数生成器（W7-007 文档口径唯一来源）。
+ * test-counts.mjs —— 包内 28 套件（02 的 19 + 徽标 2 + 共享断言器 1 + gap 6）实跑计数生成器（W7-007 文档口径唯一来源）。
  *
  * 【变更 2026-11-29 63-合并 M3】徽标两套件（test-badge-client.mjs / test-badge-integration.mjs）
  * 从 01-route-badge 迁入包内并入矩阵（18 → 20）；01 源目录两套件仍在「可用则跑」的
  * 参照行里（兄弟目录存在时才跑，发布单包后自动跳过）→ 本树输出 23 行。
+ *
+ * 【变更 2026-12-08 A 类 W5 D7/D8】登记共享断言器 test-harness 与 6 个 gap 套件：
+ * SUITES 21 → 28，与 package.json test:all 集合一致（20 → 28）；01 兄弟目录存在时
+ * 本树输出 23 → 30 行。test-harness 无汇总行（0 断言，rc0 即通过），按零断言套件
+ * 特判记 0/0/0，不判异常（否则 pass=null 会被自身判成失败）。
  *
  * 为什么需要：README / README-GITHUB / docs 里的测试数字长期手写，导致 1650/1240/44/66
  * 等旧值与实际输出系统性脱节（W7-007）。本脚本对每个套件单独 spawn：
@@ -35,7 +40,22 @@ const SUITES = [
   'test/test-concurrency-count.mjs', 'test/test-plan-gate.mjs', 'test/test-resume.mjs',
   'test/test-tier-card.mjs', 'test/test-tier-command.mjs', 'test/test-tier-config.mjs',
   'test/test-tier-inject.mjs', 'test/test-tier-ledger.mjs', 'test/test-tier-policy.mjs', 'test/test-command-dispatch.mjs',
+  'test/test-harness.mjs',
+  'test/test-gap-gates.mjs', 'test/test-gap-tier.mjs', 'test/test-gap-workflow.mjs',
+  'test/test-gap-runtime.mjs', 'test/test-gap-notice.mjs', 'test/test-gap-client.mjs',
 ]
+
+/**
+ * 零断言套件白名单（当前仅共享断言器 test-harness）：
+ *   仅当「rc0 且输出无汇总行痕迹」时记 0/0/0，不判异常；
+ *   rc≠0，或出现汇总行痕迹却解析失败（pass=null），仍按异常判定——不得掩盖真失败。
+ */
+const ZERO_ASSERT_SUITES = new Set(['test/test-harness.mjs'])
+
+/** 汇总行痕迹：出现「通过/失败/=== 结果」即说明该套件应当有可解析的汇总行。 */
+function hasSummaryHint(output) {
+  return /通过|失败|===\s*结果/.test(output)
+}
 
 /** 解析套件结果行（兼容项目里的三种汇总格式）。 */
 function parseCounts(output) {
@@ -69,11 +89,13 @@ function runSuite(dir, suite) {
   }
   const output = String(result.stdout ?? '') + '\n' + String(result.stderr ?? '')
   const counts = parseCounts(output)
+  const exitCode = typeof result.status === 'number' ? result.status : 1
+  const zeroAssert = ZERO_ASSERT_SUITES.has(suite) && exitCode === 0 && counts.pass === null && !hasSummaryHint(output)
   return {
     suite,
-    exitCode: typeof result.status === 'number' ? result.status : 1,
-    pass: counts.pass,
-    fail: counts.fail,
+    exitCode,
+    pass: zeroAssert ? 0 : counts.pass,
+    fail: zeroAssert ? 0 : counts.fail,
     durationMs: Date.now() - started,
   }
 }

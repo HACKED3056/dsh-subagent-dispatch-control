@@ -150,3 +150,120 @@
 9. **可续跑分片方案评估（只评估，未实现）**：`--only=Mx,My,...` 已支持逗号列表，按批执行无需先改脚本；每批成本约等于基线套件 30-40 秒 + 每锚约 26 秒（本机实测 57 锚/1497 秒约 26.3 秒/锚），117 锚分 6 批（每批约 20 锚）约 55 分钟，比整跑多约 4 分钟；崩溃只丢当前锚/当前批。真正缺口是断点续跑落盘：建议给 `test/test-mutation.mjs` 加 `--results-file=<jsonl>`（每锚完成即追加锚号/是否生效/抓到套件/断言/还原复跑/重试留痕）与 `--resume`（按已落盘结果跳过已完成锚），可选加区间语法；预估 1-2 小时实现与自测。聚合口径：117 行逐锚汇总，可声称「117/117 被抓 + 0 未生效/环境失败/未抓到 + 重试次数与锚号 + 每批指纹与污染检查通过」，但没有单进程全量 rc0，须把验收口径改为「分批全绿 + 汇总 117/117」，需 lead/用户裁决。
 10. **run10 控制台侧终止与下一版设置**：run10 因任务 Settings.Hidden=False（可见 cmd 控制台窗口）收到 Ctrl+C/窗口关闭（LastTaskResult=3221225786=0xC000013A，日志末行字面 `^C`）而终止，28/117 锚全绿；非电源/待机、非宿主重启、非 rc2。下一版计划任务需加 `-Hidden` 隐藏窗口，并请用户确认 13:24-13:25 是否手动关闭/中断过控制台；同时本次 CPU 负载最高 73%（约 44 秒/锚），整跑需预留 75-90 分钟或择空闲时段执行。任务 `dsh-mutation-gate-v10` 当前仍注册（State=Ready，trigger 2099 占位，无自动触发风险），待 lead 决定后清理或替换为 v11。
 11. **分批聚合完成（2026-12-08 15:00）**：6 批 b1-b6 全部 rc0，汇总 117/117 被抓、0 未生效/环境失败/未抓到、117/117 锚还原复跑全绿、每批指纹与污染检查通过，重试留痕 3 次（M37/M38/M54，均重试全绿）；新口径（lead 仲裁 + 用户同意）取代原「单进程全量 rc0」要求，本条结清第 7 条「最终全量结果待补」。计划任务 v9/v10/v11 与 b1-b6 均已清理，无残留。残余风险：本报告仍无单进程连续 117 锚的 rc0 证据；该机存在环境性 0xC0000005 子进程崩溃（由还原复跑一次重试兜底，本批 3 次均重试全绿）与宿主/电源侧中断风险；若两次复跑都红会如实判 restore 失败（本批未发生）。
+
+## 六、A 批记录：M118-M127 入组与 127 锚四路并发分区全量闸（V 工位，2026-12-08）
+
+> 本节为只增不改的追加记录，不改变前五节历史内容与口径。A 批（W1-W4/W7 修复）新增 10 锚入组，
+> 锚表 117 → 127；用户裁决「全部跑（127 锚）+ 尽量并发」。lead 实读源码核实闸的隔离模型后判定
+> 同仓库内并行多进程安全（唯一前提：运行窗口内无人修改 `lib/` 与 `test/`）。任务板 task-72。
+
+### 6.1 结论
+
+1. **入组成立**：M118-M127 共 10 锚已入组 `test/test-mutation.mjs`，锚表 **117 → 127**；SUITES 复核为 **27**（既有 21 + 6 个 gap 套件，不含 test-harness）。入组后 `--check-anchors` **127/127 通过**（入组后、启动并发前一次，全量跑结束后复验一次，均 127/127）。
+2. **并发全量成立**：四路并发分区（p1=M1-M32、p2=M33-M64、p3=M65-M96、p4=M97-M127）各自 **rc0**（日志末行 `EXIT_CODE=0`，计划任务 `LastTaskResult=0`）；四路均无中途终止、无续跑（每路结果文件 runId 唯一，均从零跑完 32/32 或 31/31）。
+3. **汇总达标**：**127/127 被抓**；0 未生效 / 0 环境失败 / 0 未抓到；127/127 锚 `restored=true` + `libIntact=true` + `recheckGreen=true`（还原复跑全绿）；每路插件目录污染检查 **92 ✓ / 0 ✗**；每路基线全绿。
+4. **重试留痕 3 次**（仅还原复跑层一次重试，抓取判定 / lib 指纹 / 污染检查不重试）：M65、M106、M127，三次第一次均红在 `test/test.mjs` 断言 `[60] A-02 规模翻倍耗时比 < 3`，重试均全绿。
+5. **分区核对**：四区间互不重叠，并集恰为 **1..127**（对 `MUTATIONS` 实测 127 个唯一锚号，缺失 0、重叠 0；四路行数 32+32+32+31=127）。
+6. **耗时**：四路并发墙钟 **3116 秒（51 分 56 秒，19:13:28 → 20:05:23）**；相对单跑外推（127 × 73-78 秒 = 2.58-2.75 小时，任务书口径约 2.7 小时）加速 **2.98-3.18×**；四路 compute 合计 12070 秒（3.35 小时），并发利用率 **3.87×**。
+7. **清洁窗口成立**：运行窗口（19:13:28-20:05:23）内 `lib/`、`test/`、`client.js`、`package.json` 零写入（`find -newermt` 核对为空）；`test/test-mutation.mjs` 运行窗口前定稿（sha256 `aed15005dd8f1c72e39f2f73e522e5f3d7aa731d5443f91964912ecebe786033`，mtime 19:11:20）窗口内未再改动；窗口内无其它测试运行；无跨路干扰迹象（四路基线全绿、每锚 lib 指纹一致、四路污染检查全通过）。
+
+### 6.2 证据：入组验证（10 锚逐条）
+
+| 锚 | 目标文件 | 命中行 | 命中次数 | 命中代码行（非注释） | 变异后 node --check |
+| --- | --- | --- | --- | --- | --- |
+| M118 | lib/gate-state.mjs | 40 | 1 | 是 | 通过 |
+| M119 | lib/tier-config.mjs | 124-125 | 1 | 是 | 通过 |
+| M120 | lib/tier-state.mjs | 87-88 | 1 | 是 | 通过 |
+| M121 | lib/notice.mjs | 2225 | 1 | 是 | 通过 |
+| M122 | lib/notice.mjs | 424 | 1 | 是 | 通过 |
+| M123 | lib/badge-sync.mjs | 339 | 1 | 是 | 通过 |
+| M124 | lib/badge-sync.mjs | 392-394 | 1 | 是 | 通过 |
+| M125 | client.js | 3989 | 1 | 是 | 通过 |
+| M126 | client.js | 4028 | 1 | 是 | 通过 |
+| M127 | lib/index.js | 196 | 1 | 是 | 通过 |
+
+- M127 的 find 串按仓库实际代码行缩进修正：来源报告 `reports/fix-a-b1-wiring.md` §2.4 写的是 12 空格 find（实测 0 命中），`lib/index.js:196` 实际为 8 空格 `resultDiagnosticsDisposer()`，按 8 空格入组后命中恰好 1 次；声明行（`const resultDiagnosticsDisposer = …`）与 catch 兜底行（`try { resultDiagnosticsDisposer() } …`）均不命中。属排版级偏差修正，未改变锚语义。
+- 入组前复核 W6 的 SUITES 最终形态为 27（见 6.3），确保 10 个新锚的红点套件（gap-gates / gap-tier / gap-notice / client 族）在 SUITES 内，避免被全量闸判「未抓到」。
+- 入组后验证：`node --check test/test-mutation.mjs` 通过；`node test/test-mutation.mjs --check-anchors` = 127/127 通过。
+
+### 6.3 证据：SUITES 最终形态（27）
+
+test/test.mjs、test-client、test-badge-client、test-badge-integration、test-integration、test-functional、test-contract、test-late-service、test-notice-cap、test-agent-error、test-badge-sync、test-concurrency-count、test-plan-gate、test-resume、test-tier-card、test-tier-command、test-tier-config、test-tier-inject、test-tier-ledger、test-tier-policy、test-command-dispatch + 6 个 gap 套件：test-gap-gates、test-gap-tier、test-gap-workflow、test-gap-runtime、test-gap-notice、test-gap-client。
+
+- 四路结果文件每行 `suitesHash` 全部为 `6da3aecb09eea86d`，证明四路运行的是同一份 27 套件表（若运行窗内 SUITES 变化，锚指纹会不一致、`--resume` 也会拒绝）。
+- 本工位未改 SUITES（W6 工位已扩到 27）；仅复核其最终形态。
+
+### 6.4 证据：并发分区、执行方式与隔离
+
+| 路 | 锚号区间 | 锚数 | 结果文件（%TEMP%） | 日志（%TEMP%） | 日志行数 / 大小 | JSONL 行数 / 大小 |
+| --- | --- | --- | --- | --- | --- | --- |
+| p1 | M1-M32 | 32 | mutation-a-p1.jsonl | mutation-a-p1.log | 1286 / 108671 B | 32 / 24582 B |
+| p2 | M33-M64 | 32 | mutation-a-p2.jsonl | mutation-a-p2.log | 1285 / 111595 B | 32 / 25142 B |
+| p3 | M65-M96 | 32 | mutation-a-p3.jsonl | mutation-a-p3.log | 1277 / 106915 B | 32 / 22679 B |
+| p4 | M97-M127 | 31 | mutation-a-p4.jsonl | mutation-a-p4.log | 1241 / 104464 B | 31 / 22617 B |
+
+- 每路独立隐藏计划任务 `mutation-a-p{1,2,3,4}`：Settings 实测 `Hidden=True`、`DisallowStartIfOnBatteries=False`、`StopIfGoingOnBatteries=False`、trigger 2099-12-31 23:59 占位（不自动触发）、手动 `Start-ScheduledTask`；动作 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\mutation-a-p<N>.ps1`，WD＝仓库根；ps1 内以 node 直跑 `test/test-mutation.mjs --from=<lo> --to=<hi> --results-file=%TEMP%\mutation-a-p<N>.jsonl --resume`，stdout+stderr 全量写独立日志。
+- 进程树核对：`powershell.exe`（PPID=2976 svchost.exe，任务计划程序服务）→ `node.exe`（PPID=对应 powershell），四路均脱离 DSH 进程树。
+- 隔离模型（lead 实读核实，本工位按日志复核）：PLUGIN_DIR 只读 → 每进程各自 `fs.mkdtempSync` tempDir → 变异与还原都在 tempDir 内（`fingerprintLib(tempDir)` / `restoreMutation(tempDir, …)`）→ 每个套件子进程各自 `mkdtempSync` HOME（日志「隔离自检 ✓」）→ 每锚还原后 lib 指纹比对 + 运行结束 `fingerprintPluginDir()` 污染检查。
+- 监控仅只读读取结果 JSONL 与日志尾部，未对运行中进程做任何写操作；四路全程自然结束，未中断、未重跑、未续跑。
+
+### 6.5 证据：逐路结果
+
+| 路 | 锚范围 | 锚数 | rc（EXIT_CODE / LastTaskResult） | 抓取 | 未生效/环境失败/未抓到 | 还原复跑全绿 | 重试留痕 | 污染检查 | 起→止 | 墙钟 | 平均锚耗时 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| p1 | M1-M32 | 32 | 0 / 0 | 32/32 | 0/0/0 | 32/32 | 0 | 92 ✓ / 0 ✗ | 19:13:28→20:03:52 | 3025 秒 | 93 秒 |
+| p2 | M33-M64 | 32 | 0 / 0 | 32/32 | 0/0/0 | 32/32 | 0 | 92 ✓ / 0 ✗ | 19:13:28→20:05:00 | 3093 秒 | 95 秒 |
+| p3 | M65-M96 | 32 | 0 / 0 | 32/32 | 0/0/0 | 32/32 | 1（M65） | 92 ✓ / 0 ✗ | 19:13:28→20:05:23 | 3116 秒 | 96 秒 |
+| p4 | M97-M127 | 31 | 0 / 0 | 31/31 | 0/0/0 | 31/31 | 2（M106、M127） | 92 ✓ / 0 ✗ | 19:13:28→20:04:27 | 3059 秒 | 97 秒 |
+
+- 每路日志均有「→ 基线全绿，可以开始变异。」「抓取率：N/N」「退出码 0：全部变异被抓，测试网有效。」「EXIT_CODE=0」；污染检查段 94 行（92 个 WATCHED 文件逐个 ✓ + 段头/空行），✗ 为 0。
+- 路内耗时合计（JSONL `durationMs` 求和）：p1 2969 秒、p2 3037 秒、p3 3060 秒、p4 3003 秒。
+
+### 6.6 证据：汇总、并集核对与重试留痕
+
+- 汇总（四路 JSONL 逐锚聚合）：127 行 = 127 个唯一锚号，覆盖 1..127 无缺失；**全部 `caught=true`、`applied=true`、`environmental=false`、`restore.restored=true`、`restore.libIntact=true`、`restore.recheckGreen=true`**；127/127 被抓、0 未生效 / 0 环境失败 / 0 未抓到。
+- 并集核对：p1=1-32、p2=33-64、p3=65-96、p4=97-127；四区间首尾相接、互不重叠；实测锚号并集 127、重叠 0、缺失 0。四路结果文件行数 32+32+32+31=127。
+- 10 个新锚在全量闸中的实际抓取（来源：四路 JSONL）：
+
+| 锚 | 抓到的套件 | 抓到断言（摘要） | 锚耗时 |
+| --- | --- | --- | --- |
+| M118 | test-gap-gates | `[G-06] 缺 ledger 时确认 / 决策 / 撤销 / 单会话 reset 四个落盘点均不抛` | 91 秒 |
+| M119 | test-gap-tier | （套件崩溃退出码 1） | 89 秒 |
+| M120 | test-gap-tier | （套件崩溃退出码 1） | 96 秒 |
+| M121 | test/test.mjs、test-gap-notice | `[60] A-02 …` / `N04-4 B1 修复：installResultDiagnostics 返回 disposer，卸载后不再收到事件` | 96 秒 |
+| M122 | test-gap-notice | `N03-8 B6 修复：confirmed-tier 纳入白名单原样保留；非法 source 仍丢弃` | 98 秒 |
+| M123 | test-gap-notice | `N09-2 B2 修复：syncTierBinding tier 非法 / 缺失 → bad-tier，不写徽标表` | 90 秒 |
+| M124 | test-gap-notice | `N09-4 B3 修复：数组 / null / 原始值 entry 按脏条目返回 undefined；条目缺失仍 {}` | 90 秒 |
+| M125 | test-client、test-badge-client | `菜单封顶用 #tp-menu-body 重写（特异性 1,0,0 压过宿主皮肤 dialog 规则）…` | 95 秒 |
+| M126 | test-client、test-badge-client | `行文本换行：.tp-text 白空格恢复 normal；长词/无空格串强制断行 …` | 100 秒 |
+| M127 | test-gap-notice | `N04-6 B1 生产接线：apply 的合并清理执行 disposer，卸载后 tools/result 监听被摘除` | 145 秒（含 1 次还原复跑重试） |
+
+- 重试留痕逐条（`restore.retries` + 日志「还原复跑重试留痕」双证）：
+  - M65：第一次 `test/test.mjs`（失败（1 失败）；断言：`[60] A-02 规模翻倍耗时比 < 3（线性 ≈2 / 旧二次方 ≈3.8）`）→ 重试一次**全绿**（本锚 154 秒）。
+  - M106：第一次 `test/test.mjs`（失败（1 失败）；断言：同上 `[60] A-02`）→ 重试一次**全绿**。
+  - M127：第一次 `test/test.mjs`（失败（1 失败）；断言：同上 `[60] A-02`）→ 重试一次**全绿**（本锚 145 秒）。
+
+### 6.7 文件
+
+写入清单：
+- `test/test-mutation.mjs`：M118-M127 十锚入组（锚表 117 → 127；SUITES 未改，入组前已由 W6 工位扩到 27）；sha256 `aed15005dd8f1c72e39f2f73e522e5f3d7aa731d5443f91964912ecebe786033`。
+- `reports/mutation-gate.md`：本节（只增不改）。
+
+只读清单：`lib/gate-state.mjs`、`lib/tier-config.mjs`、`lib/tier-state.mjs`、`lib/notice.mjs`、`lib/badge-sync.mjs`、`lib/index.js`、`client.js`、`test/` 既有套件（只读；闸内变异只发生在 tempDir 副本）；锚候选来源 `reports/fix-a-o-g1-01.md` §2.4、`reports/fix-a-tier-lru.md` §2.4.1、`reports/fix-a-notice-badge.md` §2.5、`reports/fix-a-panel.md` §二.4、`reports/fix-a-b1-wiring.md` §2.4；`AGENTS.md`。
+
+证据留存（系统临时文件，非仓库产物）：`%TEMP%\mutation-a-p{1,2,3,4}.log` / `.jsonl` / `.ps1`（行数与大小见 6.4 表）；计划任务 mutation-a-p1…p4 已全部 Unregister（残留计数 0）；无残留 test-mutation node 进程。运行结束后 `node test/test-mutation.mjs --check-anchors` 复验 **127/127**。
+
+### 6.8 决策
+
+1. **分区路数**：本机 32 核 / 14.4 GB 空闲，选 4 路而非任务书建议的 3 路（任务书允许 4 路）；锚集合按 1-32 / 33-64 / 65-96 / 97-127 划分，保证不重叠且并集恰为 1..127。
+2. **入组前置**：按任务书要求「入组必须在启动并行之前完成」——先完成 10 锚入组与 127/127 验锚，再启动四路；避免各进程 anchorHash 不一致、`--resume` 拒绝。
+3. **并发可行性**：接受 lead 的隔离模型核实结论（无跨路共享写点、无固定端口/共享资源；本机 32 核无 CPU 瓶颈），采用同仓库多进程而非 worktree；运行窗口内未派发任何其它写码工位。
+4. **重试口径不变**：沿用既有「仅还原复跑一次重试」；M65/M106/M127 触发重试并自动转绿，未改抓取判定、lib 指纹与污染检查，未跳锚、未改断言。
+5. **验收口径（分批聚合口径的并发版）**：用户/lead 已裁决「全部跑 + 尽量并发」，故不要求单进程连续跑完 127 锚的 rc0；以「四路各自 rc0 + 并集 127/127 + 0 未生效/环境失败/未抓到 + 127/127 还原复跑全绿 + 每路 lib 指纹与污染检查通过 + 重试留痕完整」为全量闸通过口径。
+6. **不作弊取舍**：未修改任何断言、未放松指纹/污染检查、未跳过锚、未把「未抓到」记成「环境失败」。
+
+### 6.9 未解决问题
+
+1. 无阻塞项；127 锚全量闸按并发聚合口径完成，锚表与套件表在运行窗口内均未再变动。
+2. 环境性抖动残余风险仍在（与本报告 §五第 11 条一致）：3 次重试均落在 `test/test.mjs` 的性能断言 `[60] A-02 规模翻倍耗时比 < 3`（本机负载下偶发），与本批锚语义无关，一次重试均转全绿；若两次复跑都红，脚本会如实判 restore 失败（本批未发生）。
+3. 证据为系统临时目录文件；是否复制进仓库长期留存由 lead 决定（写域外）。
