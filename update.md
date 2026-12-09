@@ -10,7 +10,7 @@
 
 **日期**：2026-12-09（Asia/Shanghai）。
 
-**提交 hash**：随发版提交回填（发版提交后由 lead 在 npm publish 前回填本处，机检不校验 hash）。
+**提交 hash**：发版提交 `0d24a20`（package.json 1.2.0）；npm 发布完成，registry latest 已指 1.2.0。
 
 **批次内容**（本版收口 1.1.4-dev 期间全部批次；逐批明细见本文件下方各节，只追加不改旧条目）：
 
