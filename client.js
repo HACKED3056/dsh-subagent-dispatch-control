@@ -3976,8 +3976,12 @@ window.__ModuleLoader__.load({
 /* position:fixed 是必须的：没有它，bottom/right 不生效，
    菜单会落进正常文档流 —— 跑到页面末尾，用户看到的就是"放到别处了"。
    官方 .menu 同样写 position:fixed。
-   定位策略：向下展开 —— top: anchor(bottom) + 8px，右边缘对齐 anchor(right)。 */
-.tp-menu{box-sizing:border-box;position:fixed;position-anchor:var(--tp-anchor);top:calc(anchor(bottom) + 8px);right:anchor(right);bottom:auto;left:auto;z-index:1100;width:max-content;min-width:240px;max-width:min(420px,calc(100vw - 24px));max-height:min(320px,calc(50vh));overflow:auto;padding:6px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-elevated,#252528);box-shadow:0 8px 28px rgba(0,0,0,.34);color:var(--dsw-alias-label-primary,#ddd);font-size:12px;line-height:18px}
+   定位策略：向下展开 —— top: anchor(bottom) + 8px 紧跟触发器下方；
+   水平不再对齐触发器右缘，改为视口水平居中（left:50% + translateX(-50%)）。
+   W9（2026-12-09 用户裁决，按图二红框位置样式）：此前是 right:anchor(right) 右缘对齐；
+   触发器在宿主皮肤里右缘超出视口时，菜单跟随右溢出（reports/fix-a-panel.md 未解决 3，
+   约 57px）。改居中后菜单不再绑定触发器右缘，该右溢出自动消失。 */
+.tp-menu{box-sizing:border-box;position:fixed;position-anchor:var(--tp-anchor);top:calc(anchor(bottom) + 8px);left:50%;transform:translateX(-50%);right:auto;bottom:auto;z-index:1100;width:max-content;min-width:240px;max-width:min(420px,calc(100vw - 24px));max-height:min(320px,calc(50vh));overflow:auto;padding:6px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-elevated,#252528);box-shadow:0 8px 28px rgba(0,0,0,.34);color:var(--dsw-alias-label-primary,#ddd);font-size:12px;line-height:18px}
 /* 封顶必须再用 id 选择器写一遍：宿主皮肤 dsh-claude-style 会注入
    body[data-dsh-claude-style] [role="dialog"]:not(...)（特异性 0,3,1），
    把 max-width 改成 calc(var(--dsh-claude-page-width,100vw) - 48px)、
@@ -3990,10 +3994,11 @@ window.__ModuleLoader__.load({
    高度收紧为 min(320px, calc(50vh)) —— 320px 上限 + 半屏比例；1026x602 视口下约 301px，
    约 7 行两行式子代理行；内容多时纵向滚动（overflow-y:auto 保留），不再铺满大半屏。 */
 #tp-menu-body{max-width:min(420px,calc(100vw - 24px));max-height:min(320px,calc(50vh));scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}
-/* 不支持 CSS Anchor Positioning 的老宿主：退回右上角固定位置（近似页头），
-   至少不会掉到文档流末尾。 */
+/* 不支持 CSS Anchor Positioning 的老宿主：退回顶部居中固定位置（top:56px 近似页头下方，
+   水平与主规则同款居中），至少不会掉到文档流末尾。不得残留 right:16px ——
+   那会把菜单拉回右缘对齐，与 W9 居中裁决矛盾（W9 同步去掉了该回退）。 */
 @supports not (position-anchor: --tp) {
-  .tp-menu{top:56px;right:16px}
+  .tp-menu{top:56px;left:50%;transform:translateX(-50%)}
 }
 .tp-menu-head{display:flex;align-items:center;gap:8px;padding:4px 6px 8px}
 .tp-menu-title{flex:none;color:var(--dsw-alias-label-secondary,#999);font-size:11px}
