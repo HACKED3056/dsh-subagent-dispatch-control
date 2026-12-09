@@ -3,10 +3,11 @@
 
 <p align="center">
   <img alt="npm" src="https://img.shields.io/npm/v/dsh-subagent-dispatch-control?style=flat-square">
-  <img alt="version" src="https://img.shields.io/badge/version-1.1.1-6c5ce7?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-1.2.0-6c5ce7?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3da639?style=flat-square">
   <img alt="DSH" src="https://img.shields.io/badge/DSH-0.2.2--0_~_0.3.0-4b6fff?style=flat-square">
   <img alt="platform" src="https://img.shields.io/badge/platform-web-0b7285?style=flat-square">
+  <img alt="开放插件市场" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdshopen.org%2Fbadge%2Fdsh-subagent-dispatch-control.json">
 </p>
 
 [![开放插件市场](https://img.shields.io/endpoint?url=https%3A%2F%2Fdshopen.org%2Fbadge%2Fdsh-subagent-dispatch-control.json)](https://dshopen.org/zh/plugins/dsh-subagent-dispatch-control/)
