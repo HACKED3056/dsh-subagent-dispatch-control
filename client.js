@@ -3977,7 +3977,7 @@ window.__ModuleLoader__.load({
    菜单会落进正常文档流 —— 跑到页面末尾，用户看到的就是"放到别处了"。
    官方 .menu 同样写 position:fixed。
    定位策略：向下展开 —— top: anchor(bottom) + 8px，右边缘对齐 anchor(right)。 */
-.tp-menu{box-sizing:border-box;position:fixed;position-anchor:var(--tp-anchor);top:calc(anchor(bottom) + 8px);right:anchor(right);bottom:auto;left:auto;z-index:1100;width:max-content;min-width:240px;max-width:min(420px,calc(100vw - 24px));max-height:min(420px,calc(100vh - 96px));overflow:auto;padding:6px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-elevated,#252528);box-shadow:0 8px 28px rgba(0,0,0,.34);color:var(--dsw-alias-label-primary,#ddd);font-size:12px;line-height:18px}
+.tp-menu{box-sizing:border-box;position:fixed;position-anchor:var(--tp-anchor);top:calc(anchor(bottom) + 8px);right:anchor(right);bottom:auto;left:auto;z-index:1100;width:max-content;min-width:240px;max-width:min(420px,calc(100vw - 24px));max-height:min(320px,calc(50vh));overflow:auto;padding:6px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-elevated,#252528);box-shadow:0 8px 28px rgba(0,0,0,.34);color:var(--dsw-alias-label-primary,#ddd);font-size:12px;line-height:18px}
 /* 封顶必须再用 id 选择器写一遍：宿主皮肤 dsh-claude-style 会注入
    body[data-dsh-claude-style] [role="dialog"]:not(...)（特异性 0,3,1），
    把 max-width 改成 calc(var(--dsh-claude-page-width,100vw) - 48px)、
@@ -3985,8 +3985,11 @@ window.__ModuleLoader__.load({
    它压过上面的 .tp-menu（0,1,0），封顶整条失效（2026-12-08 活体实测：
    computed max-width=978.4px、max-height=554.4px，面板 553x417 近全屏）。
    #tp-menu-body 特异性 1,0,0 直接压过皮肤规则，且不需要 !important。
-   残余风险：皮肤若改用 !important 或更高特异性，本封顶会再次失效。 */
-#tp-menu-body{max-width:min(420px,calc(100vw - 24px));max-height:min(420px,calc(100vh - 96px))}
+   残余风险：皮肤若改用 !important 或更高特异性，本封顶会再次失效。
+   W8（2026-12-08 用户裁决「不需要一次性展示那么多，竖着滚轮滑动」）：宽度仍 420 封顶，
+   高度收紧为 min(320px, calc(50vh)) —— 320px 上限 + 半屏比例；1026x602 视口下约 301px，
+   约 7 行两行式子代理行；内容多时纵向滚动（overflow-y:auto 保留），不再铺满大半屏。 */
+#tp-menu-body{max-width:min(420px,calc(100vw - 24px));max-height:min(320px,calc(50vh));scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}
 /* 不支持 CSS Anchor Positioning 的老宿主：退回右上角固定位置（近似页头），
    至少不会掉到文档流末尾。 */
 @supports not (position-anchor: --tp) {
@@ -4002,12 +4005,23 @@ window.__ModuleLoader__.load({
 .tp-count{flex:none;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary,#888);font-size:11px;white-space:nowrap}
 .tp-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
 /* 滚动条：菜单自带 max-height + overflow-y，条目全展示时可滚动。
-   细滚动条 + 只在本区域内滚（overscroll-behavior 防止滚动穿透到页面）。 */
-.tp-menu{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.tp-menu::-webkit-scrollbar{width:8px}
-.tp-menu::-webkit-scrollbar-thumb{background:var(--dsw-alias-scrollbar-bg-l2,rgba(128,128,128,.35));border-radius:4px}
-.tp-menu::-webkit-scrollbar-thumb:hover{background:var(--dsw-alias-scrollbar-hover-l2,rgba(128,128,128,.55))}
-.tp-menu::-webkit-scrollbar-track{background:transparent}
+   细滚动条 + 只在本区域内滚（overscroll-behavior 防止滚动穿透到页面）。
+   W8（2026-12-08 用户反馈）：宿主默认滚动条（亮色上下箭头按钮 + 默认 thumb）与深色面板
+   违和。滚动条伪元素规则并入 #tp-menu-body（id 特异性 1,0,0，A 批同款手法，压过宿主皮肤
+   的 .tp-menu 级 token 规则；缩进见 flex:none 三项的既有教训）：
+   · 隐藏上下箭头按钮与按钮占位（::-webkit-scrollbar-button display:none、宽高归零）；
+   · thumb 固定中性灰半透明（不依赖宿主 --dsw-alias-scrollbar-* token，深/浅主题都协调），
+     2px 透明边框做内缩；hover 稍亮；
+   · track / corner 透明，不出现亮色轨道；
+   · Firefox 用 scrollbar-width:thin + scrollbar-color 兜底（同一中性灰，已在
+     #tp-menu-body 规则内）。 */
+.tp-menu{overflow-y:auto;overscroll-behavior:contain}
+#tp-menu-body::-webkit-scrollbar{width:8px;height:8px}
+#tp-menu-body::-webkit-scrollbar-button{display:none;width:0;height:0}
+#tp-menu-body::-webkit-scrollbar-thumb{background:rgba(128,128,128,.35);border-radius:4px;border:2px solid transparent;background-clip:padding-box}
+#tp-menu-body::-webkit-scrollbar-thumb:hover{background:rgba(128,128,128,.55);background-clip:padding-box}
+#tp-menu-body::-webkit-scrollbar-track{background:transparent}
+#tp-menu-body::-webkit-scrollbar-corner{background:transparent}
 .tp-row{display:flex;align-items:center;gap:5px;min-width:0;border-radius:4px;padding:0 2px}
 .tp-row.tp-in_progress{background-image:linear-gradient(90deg,transparent,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12)),transparent);background-size:180px 100%;background-repeat:no-repeat;animation:tp-sweep 2.2s linear infinite}
 .tp-row.tp-completed{animation:tp-flash .6s ease-out 1}
@@ -4100,8 +4114,18 @@ window.__ModuleLoader__.load({
 .tp-agent-primary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tp-agent-secondary{margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#888);font-size:10px;line-height:13px}
 .tp-agent-metrics{flex:none;margin-left:6px;color:var(--dsw-alias-label-tertiary,#888);font-size:10px;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
-/* Issue#6 B0+：子代理行实际模型档（provider/model · effort，行内小字；无 facts 时不渲染） */
-.tp-agent-route{flex:none;margin-left:6px;color:var(--dsw-alias-label-caption,#999);font-size:10px;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* W8（2026-12-08 用户反馈）：子代理行曾横向溢出 —— metrics/note 都是 flex:none + nowrap，
+   名称列 .tp-agent-content 是 flex:1（basis 0%）+ min-width:0，数据一长名称列被压到 0 宽
+   （隔离复测 contentW=0/8/11px，名字不可见），末项 note 再越出菜单内容右边界 1.4px，
+   被 .tp-menu 的 overflow:auto 放大成底部横向滚动条。
+   修法（用户要求「字数过多换行即可」）：允许行内换行 + 名称列保底 96px，
+   tokens/时长与状态后缀换到次行；external 静态行同款处理。
+   同日用户裁决删除面板行「模型档」小字（小字元素与规则已删，
+   档位信息保留在 check 报告等 lib 侧），布局回到 1.1.1 的两行结构。 */
+.tp-agent-button{flex-wrap:wrap}
+.tp-agent-content{flex:1 1 auto;min-width:96px}
+.tp-agent-row-static{flex-wrap:wrap}
+.tp-agent-row-static .tp-text{flex:1 1 auto;min-width:96px}
 /* 收起态：运行中的子代理数（可选增强，无运行中时不渲染）。 */
 .tp-running{flex:none;color:var(--dsw-alias-state-business-primary,#4a8cff);font-size:10px;line-height:16px;white-space:nowrap}
 /* NEW-6：收起态「N 已暂停」角标（warning token，与 ⏹ / .tp-icon-aborted 同色系）。
@@ -4996,16 +5020,16 @@ window.__ModuleLoader__.load({
     const TEAM_PREFLIGHT_UNCLAIMED_KEY = 'teamPreflightUnclaimed'
     /** U1 定版载体投影 key（summary:true → 摘要通道可读）。 */
     const TEAM_FACTS_PROJECTION_KEY = 'subagentTeamFacts'
+
     /**
-     * Issue#6 B0+ 契约键（lib/notice.mjs 的 recordSpawnRouteFact 写、本组件读）：
+     * Issue#6 B0+ 契约键（lib/notice.mjs 的 recordSpawnRouteFact 写）：
      * teamPreflightSpawnRoutes = { [agentId]: { provider, model, effort: string|null, source? } }
-     * · effort === null → 模型默认（显示「默认（未指定）」，绝不用空串冒充 max）；
-     * · 键缺失 / 该 agent 无条目 → 行上不显示模型档（旧宿主 / 旧运行行，零回归）。
-     * 与 teamPreflightInbox / teamPreflightLeadHandsOn 同一条 subagentTeamFacts 投影
-     * （复用 hook 1g，不新增 useProjection，hook 数保持 14）。
+     * W8（2026-12-08 用户裁决「模型不写了删除吧」）：面板行「模型档」小字已整个删除，
+     * 客户端渲染不再消费本键（渲染路径不读 spawnRoutesFactsOf / 不读 model.spawnRoutes）；
+     * 契约键仍由 lib 侧写入（check 报告 / 派发回执等不受影响），此处保留常量与容错读取器
+     * 作为 lib 契约的对齐点与 __test 诊断面（不新增 useProjection，hook 数保持 14）。
      */
     const TEAM_PREFLIGHT_SPAWN_ROUTES_KEY = 'teamPreflightSpawnRoutes'
-
     /**
      * 规整 facts 契约键 teamPreflightUnclaimed 的**值**。纯函数，绝不抛错。
      *
@@ -5180,14 +5204,16 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Issue#6 B0+ 面板行模型档 facts 容错适配器（与 leadHandsOnFactsOf 同款纪律）：
+     * Issue#6 B0+ 面板行模型档 facts 容错适配器（W8 起面板渲染不再消费，仅保留为
+     * lib 契约对齐点与 __test 诊断面；与 leadHandsOnFactsOf 同款容错纪律）：
      * 读可选契约键 teamPreflightSpawnRoutes = { [agentId]: { provider, model, effort|null, source? } }。
      *
      * 数据来源：宿主 subagent/start 载荷不含路由（SubagentRunInfo 只有运行时 provider），
      * 路由由 lib/dispatch-gate.mjs 在放行前用 route.mjs 的 resolveChildRoute 解析、
      * 以 childId 为键经 lib/notice.mjs 的 recordSpawnRouteFact 记入本 facts 视图。
+     * 面板行「模型档」小字已按用户 2026-12-08 裁决删除，本适配器不再被渲染调用。
      *
-     * 容错：键缺失 / 载体缺失 / 形状不符 / 某条脏条目 → 丢弃该条（面板不显示，绝不臆造）。
+     * 容错：键缺失 / 载体缺失 / 形状不符 / 某条脏条目 → 丢弃该条（绝不臆造）。
      * @param {unknown} teamFactsProjection useProjection('subagentTeamFacts') 的值
      * @param {unknown} selfSummary 本会话 SessionSummary（摘要通道兜底）
      * @returns {Record<string, {provider: string, model: string, effort: string|null, source?: string}>|null}
@@ -5238,6 +5264,7 @@ window.__ModuleLoader__.load({
      * 一条 spawn route fact → 一行文本（**跨端格式契约**，与 lib/dispatch-gate.mjs 的
      * formatSpawnRoute 逐字同口径；格式：`provider/model · effort=…`，无 effort →
      * 「默认（未指定）」）。两份实现分处宿主 / 浏览器，改格式必须两处同步。
+     * W8 起面板行不再显示模型档，本函数仅保留给 __test / 诊断与格式契约对齐。
      * @param {{provider?: string, model?: string, effort?: string|null}|undefined} fact
      * @returns {string} 读不到 provider/model → ''
      */
@@ -8824,7 +8851,7 @@ window.__ModuleLoader__.load({
      *   「报错/已完成/已结束」确切收场；② agentMetricsOf 的 endedAt/createdAt/errorAt →
      *   台账固定时长（active 残留不再无限走字）。缺省 undefined = 台账不可读，旧行为。
      */
-    function renderAgentsSection(agents, tasks, props, roundMode, summaries, title, now, rewindIds, ledgerStatus, statuses, spawnRoutes) {
+    function renderAgentsSection(agents, tasks, props, roundMode, summaries, title, now, rewindIds, ledgerStatus, statuses) {
       const lastRound = roundMode === 'last'
       const rows = agents.length === 0
         ? [renderEmptyRow(EMPTY_AGENTS_TEXT)]
@@ -8862,15 +8889,6 @@ window.__ModuleLoader__.load({
               : ''
             const primaryLabel = label !== '' ? label : (summaryTitle !== '' ? summaryTitle : name)
             const external = agent.mode === 'external'
-            // Issue#6 B0+：本行**实际**模型档（facts 按 childId 索引）。
-            // 缺条目 / 脏值 → ''（行上不显示；旧宿主 / 旧运行行零回归）。
-            // 显示格式与宿主回执同一口径：provider/model · effort=…（无 effort → 默认（未指定））。
-            const spawnRouteText = formatSpawnRouteFact(
-              spawnRoutes !== null && spawnRoutes !== undefined
-                && typeof spawnRoutes === 'object' && !Array.isArray(spawnRoutes)
-                ? spawnRoutes[agent.id]
-                : undefined,
-            )
             // X9：图标颜色 class —— running=蓝 / done=绿 / idle=灰。external 静态行不套色。
             const iconClassName = external ? 'tp-icon' : 'tp-icon ' + state.iconClass
             const children = [
@@ -8884,10 +8902,6 @@ window.__ModuleLoader__.load({
               }
               if (rewound) {
                 children.push(h('span', { className: 'tp-agent-rewind-badge', key: 'rewind' }, REWIND_BADGE_TEXT))
-              }
-              // Issue#6 B0+：external 行同样带模型档（有 facts 才渲染）。
-              if (spawnRouteText !== '') {
-                children.push(h('span', { className: 'tp-agent-route', key: 'route' }, '模型档 ' + spawnRouteText))
               }
             } else {
               // 双行结构：主标签 / 副标签（name · 模式角标）。
@@ -8908,11 +8922,6 @@ window.__ModuleLoader__.load({
                 }, secondaryParts.join(' · ')))
               }
               children.push(h('div', { className: 'tp-agent-content', key: 'content' }, contentChildren))
-              // Issue#6 B0+：模型档（行内可见，不依赖 title 悬浮；无 facts 不渲染）。
-              // 用户需求（issue #6）：spawn 成功回执与面板行都要能看出这一路跑在哪个模型 / 思考强度上。
-              if (spawnRouteText !== '') {
-                children.push(h('span', { className: 'tp-agent-route', key: 'route' }, '模型档 ' + spawnRouteText))
-              }
               // 右侧指标：tokens · duration（都缺失则不显示）。
               // X17：台账 endedAt/createdAt → 固定时长；stale → 冻结到最后活动时刻。
               // v13：errorAt → 固定到报错时刻（优先于 endedAt）。
@@ -8948,8 +8957,6 @@ window.__ModuleLoader__.load({
               'data-round': lastRound ? 'last' : 'current',
               // RW：回滚前批次（true 时行尾带「（回滚前批次）」徽标）。
               'data-agent-rewind': rewound ? 'true' : 'false',
-              // Issue#6 B0+：实际模型档文本透出（测试 / 诊断钩子；无 facts 时不出现该属性）。
-              ...(spawnRouteText === '' ? {} : { 'data-agent-route': spawnRouteText }),
               key: agent.id,
             }
             const pastClass = lastRound ? ' tp-agent-row-past' : ''
@@ -10044,10 +10051,6 @@ window.__ModuleLoader__.load({
       // 与 teamInbox 同一条投影（不新增 useProjection，hook 数保持 14）；键缺失 /
       // active=false → false（不渲染）——旧宿主 / 未触发时与改动前逐字同构。
       const leadHandsOn = leadHandsOnFactsOf(hooks.teamFactsProjection, plan.selfSummary) === true
-      // Issue#6 B0+：派发实际模型档（teamPreflightSpawnRoutes facts，按 childId 索引）。
-      // 与 teamInbox / leadHandsOn 同一条投影（不新增 useProjection，hook 数保持 14）；
-      // 键缺失 / 脏值 → null → 行上不显示（旧宿主 / 旧运行行零回归）。
-      const spawnRoutes = spawnRoutesFactsOf(hooks.teamFactsProjection, plan.selfSummary)
       const endedOwnerIds = endedAgentIdsOf(displayAgents, hooks.summaries, hooks.statuses, ledgerStatus)
 
       // ── 唯一 anchor 名：触发器与浮层共用 ──────────────
@@ -10066,7 +10069,7 @@ window.__ModuleLoader__.load({
         anchorStyle, displayAgents, displayTasks, unclaimedTasks, unclaimedExpanded: hooks.unclaimedExpanded,
         toggleUnclaimedExpanded: hooks.toggleUnclaimedExpanded, toggleExpanded: hooks.toggleExpanded,
         rewindIds, ledgerFacts, ledgerStatus, summaries, statuses, props,
-        unclaimedAging, teamInbox, endedOwnerIds, leadHandsOn, spawnRoutes }
+        unclaimedAging, teamInbox, endedOwnerIds, leadHandsOn }
     }
 
     /** 进度面板：收起态触发器（纯渲染）。 */
@@ -10197,7 +10200,7 @@ window.__ModuleLoader__.load({
             : null,
         ]),
       ]
-      menuChildren.push(renderAgentsSection(displayAgents, displayTasks, props, roundMode, summaries, agentsTitle, now, rewindIds, ledgerStatus, statuses, model.spawnRoutes))
+      menuChildren.push(renderAgentsSection(displayAgents, displayTasks, props, roundMode, summaries, agentsTitle, now, rewindIds, ledgerStatus, statuses))
       // U3（Issue#2）：三态判定原料随渲染下传（now / 未认领老化 facts / owner 已结束集合）。
       menuChildren.push(renderSharedTasksSection(displayTasks, roundMode, sharedTitle, unclaimedTasks,
         unclaimedExpanded === true, toggleUnclaimedExpanded, ledgerFacts, ledgerStatus, agentStats.orphanIds,
@@ -10413,7 +10416,7 @@ window.__ModuleLoader__.load({
         endedAgentIdsOf,
         TEAM_PREFLIGHT_UNCLAIMED_KEY,
         TEAM_FACTS_PROJECTION_KEY,
-        // Issue#6 B0+：派发实际模型档 facts 适配器 / 格式化 / 契约键（测试钩子）
+        // W8：面板不再渲染模型档小字；facts 读取器/格式化/契约键保留为契约对齐与 __test 诊断面
         TEAM_PREFLIGHT_SPAWN_ROUTES_KEY,
         spawnRoutesFactsOf,
         formatSpawnRouteFact,
