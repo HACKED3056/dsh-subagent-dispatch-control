@@ -32,7 +32,7 @@
   风险），密集派发数据（路数、编号、档位、写域清单）压缩为附录或紧凑表格，不得让表格淹没
   判断理由——读者是用户与后续工位，要能据此复现决策逻辑。
 - 主模型起任何后台 job 前自问：「这活能否下放？」——能，派；不能（合并/秒级查询），做。
-- 变异测试全量随锚数增长，当前 137 锚（B5 收口后），单锚约 73-101 秒（27 套件口径）：一律派工位
+- 变异测试全量随锚数增长，当前 142 锚（发版收口后），单锚约 73-101 秒（27 套件口径）：一律派工位
   起 job、收结果、解读日志；并行跑法（四路分区 + --results-file/--resume）见 docs/MUTATION-PARALLEL.md。
 - 任务粒度纪律（最小任务项强制）：派发前在任务书里逐条列出最小任务项，每项写明做什么、
   怎么验证、写域；单工位任务书不超过 3 个验收块、预计不超过 20 分钟，超出先按可独立验证的
@@ -165,7 +165,7 @@
 - 仓库：D:/桌面/github上传/dsh-subagent-dispatch-control（bash 路径换 /d/桌面/...）
 - test/ 与 scripts/ 在 .gitignore（开发态，不入库）；历史归档 zip 停在 1.1.0，已失效，不得依赖它
   兜底；发版刷新归档或 test/scripts 脱敏入库（策略待定）。
-- 变异闸入口：node test/test-mutation.mjs（--check-anchors 秒级验锚唯一，当前 137 锚；--only=Mxx 定点；
+- 变异闸入口：node test/test-mutation.mjs（--check-anchors 秒级验锚唯一，当前 142 锚；--only=Mxx 定点；
   并行跑法见 docs/MUTATION-PARALLEL.md）。
 - 部署目录 ~/.dsh/plugins/dsh-subagent-dispatch-control：已提交批次才同步（未提交 WIP 不部署），
   宿主重启生效；核对用 client.js CLIENT_REV 与 update.md 部署字段。
