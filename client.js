@@ -4156,6 +4156,9 @@ window.__ModuleLoader__.load({
 .tp-paused:not(.tp-row){flex:none;color:var(--dsw-alias-state-warning-primary,#c47f17);font-size:10px;line-height:16px;white-space:nowrap}
 /* NEW-10：头部「N 已停止」角标（error token，红；与 .tp-icon-error 同色系）。 */
 .tp-stopped:not(.tp-row){flex:none;color:var(--dsw-alias-state-danger-primary,#e5484d);font-size:10px;line-height:16px;white-space:nowrap}
+/* W11：头部「N 报错」角标（danger 红，与行内 ✕ .tp-icon-error 同色系）。
+   与「N 运行中」「N 已暂停」「N 已停止」同排、可并存互不吞（收起态第四角标）。 */
+.tp-error:not(.tp-row){flex:none;color:var(--dsw-alias-state-danger-primary,#e5484d);font-size:10px;line-height:16px;white-space:nowrap}
 /* Issue#6 B′：面板「主模型亲做中」标注（lead 白名单外亲做 ≥3 次 + 板上仍有未领任务）。
    与「N 运行中」/「N 已暂停」同排（触发器角标位 + 展开菜单 head），warning 色系
    —— 它不是错误，是提醒用户「worker 闲置、主模型在干活」。facts 键缺失 → 不渲染。 */
@@ -4288,10 +4291,15 @@ window.__ModuleLoader__.load({
      * @returns {{total: number, completed: number, running: number, percent: number,
      *   completedIds: Set<string>, runningIds: Set<string>,
      *   staleIds: Set<string>, stale: number,
-     *   pausedIds: Set<string>, paused: number, orphanIds: Set<string>}}
+     *   pausedIds: Set<string>, paused: number, orphanIds: Set<string>,
+     *   errorIds: Set<string>, error: number}}
      *   NEW-6：pausedIds/paused = 被用户叫停（ledgerPausedOf）的集合与计数 ——
      *   供收起态「N 已暂停」角标与读屏文案使用，与行 ⏹ / 顶部进度同源。
      *   NEW-8：orphanIds = 孤儿运行（已停止但台账 open）集合 —— 供死任务提示同源。
+     *   W11：errorIds/error = 确切报错的子代理集合与计数 —— 判据与行渲染
+     *   agentRowStateOf 的报错分支逐字同源（status==='error' 且 endedAt/errorAt
+     *   任一在场），供收起态「N 报错」角标与读屏文案使用；报错计未完成，
+     *   不进 completed 分子（percent 不虚增）。
      */
     function agentProgressOf(agents, summaries, now, ledgerStatus, statuses) {
       const list = Array.isArray(agents) ? agents : []
@@ -4305,6 +4313,10 @@ window.__ModuleLoader__.load({
       // NEW-8：孤儿运行集合（台账 open 无 end + 摘要可读但无 active）——
       // 供共享任务死任务提示 taskHealthOf 使用（同一遍遍历，不另算）。
       const orphanIds = new Set()
+      // W11：确切报错集合（收起态「N 报错」角标的唯一数据源；不另起一套遍历）。
+      // 判据与行渲染 agentRowStateOf 的报错分支逐字同源，报错不等于完成、
+      // 也不等于用户叫停 —— 旧实现四类都不进，收起态没有任何角标，报错被吞。
+      const errorIds = new Set()
       // SR：疑似中断集合 —— 归「未完成」，但**不算在跑**（给后续批空闲切轮留接口：
       // stale 不阻断「批空闲」判定；也不进「N 运行中」角标，因为它实际很可能已死）。
       const staleIds = new Set()
@@ -4334,6 +4346,15 @@ window.__ModuleLoader__.load({
         // 上方 running 分支已 continue，走到这里 running 恒 false → 台账判据与行
         // 状态逐字一致；否则「0/1 · 0%」会与列表里的 ✓ 同屏。
         const ledger = ledgerFactOf(ledgerStatus, agent.id)
+        // W11：确切报错（与行渲染 agentRowStateOf:8566 的报错分支逐字同源）——
+        // 先收 errorIds 再 continue：报错既不进 completed（不虚增百分比），
+        // 也不进 paused/orphan（行上是 ✕ 报错，收起态必须是「N 报错」）。
+        // 判据只认已收场/已留错误的行：error 且 endedAt 或 errorAt 任一非空。
+        if (ledger !== null && typeof ledger === 'object'
+          && ledger.status === 'error' && (ledger.endedAt != null || ledger.errorAt != null)) {
+          errorIds.add(agent.id)
+          continue
+        }
         // NEW-8：孤儿运行记入 orphanIds（不影响完成度；它本就不完成）。
         if (ledgerOrphanStoppedOf(ledger, false, statusReadableOf(summaries, agent.id, statuses)) === true) {
           orphanIds.add(agent.id)
@@ -4354,7 +4375,7 @@ window.__ModuleLoader__.load({
       // 整数除法 + floor：只有 completed === total（且 total > 0）才 100%。
       const percent = total === 0 ? 0 : Math.floor((completed * 100) / total)
       return { total, completed, running, percent, completedIds, runningIds, staleIds, stale: staleIds.size,
-        pausedIds, paused: pausedIds.size, orphanIds }
+        pausedIds, paused: pausedIds.size, orphanIds, errorIds, error: errorIds.size }
     }
 
     /** 把状态规整成三个合法 class 之一。 */
@@ -10108,9 +10129,11 @@ window.__ModuleLoader__.load({
         'aria-controls': expanded ? 'tp-menu-body' : undefined,
         // 汇总条读屏文案：口径是子代理完成度（不是 todos 计划进度）。
         // NEW-6：有暂停时补「，Z 已暂停」（有运行/完成也不覆盖）。
+        // W11：有报错时补「，Z 报错」（与暂停/已停止并列，不互相吞）。
         'aria-label': '子代理进度：' + agentStats.completed + '/' + agentStats.total + ' 完成'
           + (agentStats.paused > 0 ? '，' + agentStats.paused + ' 已暂停' : '')
           + (agentStats.orphanIds.size > 0 ? '，' + agentStats.orphanIds.size + ' 已停止' : '')
+          + (agentStats.error > 0 ? '，' + agentStats.error + ' 报错' : '')
           // Issue#6 B′：读屏也要能区分「worker 在干活」vs「主模型在干活」。
           + (leadHandsOn ? '，主模型亲做中' : ''),
         title: expanded ? '收起任务列表' : '展开任务列表',
@@ -10154,13 +10177,23 @@ window.__ModuleLoader__.load({
             }, agentStats.paused + ' 已暂停')
           : null,
         // NEW-10：孤儿/已停止（台账 open 无 end + 摘要 running=false）→ 错误色角标，
-        // 用户不用点进子会话才知道「已经错误/停止」；三个角标可并存、互不吞。
+        // 用户不用点进子会话才知道「已经错误/停止」；四个角标可并存、互不吞。
         agentStats.orphanIds.size > 0
           ? h('span', {
               className: 'tp-stopped',
               key: 'stopped',
               title: '已停止（进程中断）的子代理数',
             }, agentStats.orphanIds.size + ' 已停止')
+          : null,
+        // W11：确切报错的子代理（行内 ✕「（报错）」）→ 收起态第四角标「N 报错」。
+        // 旧实现报错 agent 不进 completed/running/paused/orphan 任何集合，收起态
+        // 没有任何角标，用户只能点开才发现报错；这里与三个既有角标同排可并存。
+        agentStats.error > 0
+          ? h('span', {
+              className: 'tp-error',
+              key: 'error',
+              title: '报错的子代理数',
+            }, agentStats.error + ' 报错')
           : null,
         // Issue#6 B′：主模型亲做中（与「N 运行中」/「N 已暂停」/「N 已停止」同排）。
         // 只在 facts 键 active === true 时渲染；任务被领取 / 派发后服务端回 false，

@@ -4,6 +4,24 @@
 
 ---
 
+## 1.1.4-dev 追加（W11 报错角标，未发版）— 2026-12-09
+
+**版本档位**：1.1.4-dev（未发版；随 1.2.0 统一发）。
+
+**提交 hash**：随本批提交回填。
+
+**内容**：用户截图实证——子代理报错后展开行正确显示红 ✕「（报错）」，但收起态进度胶囊旁无任何显示（顶部 0/1·0%）。根因（lead 源码定位）：agentProgressOf 统计中报错 agent 四个集合（completed/running/paused/orphan）都不进（有 errorAt 非孤儿形态）→ 整个漏统计；收起态只有 运行中/已暂停/已停止 三种角标。修法：agentProgressOf 新增 errorIds/error（判据与行渲染 agentRowStateOf :8566 逐字同源 `ledger.status==='error' && (endedAt!=null || errorAt!=null)`，命中即 continue 不进任何既有集合）；CSS 新增 `.tp-error:not(.tp-row)`（danger 红 #e5484d 与行内 ✕ 同色系）；收起态第四角标「N 报错」（title「报错的子代理数」，与三种既有角标可并存互不吞）；aria-label 追加「，N 报错」。**percent 口径不变：报错不计入 completed 分子**（报错 ≠ 完成，不虚增百分比）。test-client 追加 §35 十四条断言（含四角标并存、errorAt-only、保守不误报）；test-badge-client §9 护栏五条（判据串恰 2 处钉同源）。
+
+**测试**：test-client 1554 通过 / 0 失败（1540+14）；test-badge-client 520 通过 / 0 失败（515+5）；零回归抽跑 test.mjs 1752/0、test-agent-error 46/0；锚点校验 137 全过 0 失败。锚候选 W11-A/W11-B 影子副本实测修坏必红（真文件零污染），待入组。
+
+**路由对账**：deepseek-flash·effort=max 显式三件套，一致。
+
+**部署状态**：本批仅改 client.js → 随本提交部署；宿主重启后生效（红色「N 报错」角标观感待用户确认）。
+
+**遗留**（报告第五节）：理论缺口——摘要报 running 而同 id 台账已 error 的极端时序下 errorIds 不收（真实场景 isRunning=false 已覆盖，前移判据会改 running 语义，留裁决）；展开态 head 无第四角标（角标现只在收起态 trigger）。
+
+---
+
 ## 1.1.4-dev 追加（W10 面板以触发器为锚点居中，未发版）— 2026-12-09
 
 **版本档位**：1.1.4-dev（未发版；随 1.2.0 统一发）。
