@@ -3977,11 +3977,18 @@ window.__ModuleLoader__.load({
    菜单会落进正常文档流 —— 跑到页面末尾，用户看到的就是"放到别处了"。
    官方 .menu 同样写 position:fixed。
    定位策略：向下展开 —— top: anchor(bottom) + 8px 紧跟触发器下方；
-   水平不再对齐触发器右缘，改为视口水平居中（left:50% + translateX(-50%)）。
-   W9（2026-12-09 用户裁决，按图二红框位置样式）：此前是 right:anchor(right) 右缘对齐；
-   触发器在宿主皮肤里右缘超出视口时，菜单跟随右溢出（reports/fix-a-panel.md 未解决 3，
-   约 57px）。改居中后菜单不再绑定触发器右缘，该右溢出自动消失。 */
-.tp-menu{box-sizing:border-box;position:fixed;position-anchor:var(--tp-anchor);top:calc(anchor(bottom) + 8px);left:50%;transform:translateX(-50%);right:auto;bottom:auto;z-index:1100;width:max-content;min-width:240px;max-width:min(420px,calc(100vw - 24px));max-height:min(320px,calc(50vh));overflow:auto;padding:6px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-elevated,#252528);box-shadow:0 8px 28px rgba(0,0,0,.34);color:var(--dsw-alias-label-primary,#ddd);font-size:12px;line-height:18px}
+   水平以触发器（进度胶囊）中心为锚点：justify-self:anchor-center 把菜单中心
+   对到 anchor 中心，宽度仍是 width:max-content —— 内容窄时菜单窄且仍居中，
+   内容宽时向左右两侧均衡伸展，不是只向一边长。
+   W10（2026-12-09 用户最终裁决，覆盖 W9 视口居中）：用户原话「我说的居中是
+   按照进度作为锚点的，如果超越字数的话就可以向两边拉伸，不需要单单的一边」。
+   此前 W8 是 right:anchor(right) 右缘对齐、W9 是视口水平居中，都不满足锚点语义。
+   视口夹取：left:12px + right:12px 声明一条 12px 安全带（inset-modified containing
+   block），anchor-center 在居中会超出安全带时自动平移回安全带内 —— 这处理了
+   宿主皮肤把触发器右缘顶出视口约 57px（reports/fix-a-panel.md 未解决 3）的现场，
+   菜单始终完整落在视口内。注意不能再用 transform:translateX(-50%)：锚点居中已由
+   对齐属性完成，再叠 transform 会把菜单再左移一半宽度（双重偏移）。 */
+.tp-menu{box-sizing:border-box;position:fixed;position-anchor:var(--tp-anchor);top:calc(anchor(bottom) + 8px);left:12px;right:12px;justify-self:anchor-center;bottom:auto;z-index:1100;width:max-content;min-width:240px;max-width:min(420px,calc(100vw - 24px));max-height:min(320px,calc(50vh));overflow:auto;padding:6px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));border-radius:10px;background:var(--dsw-alias-bg-elevated,#252528);box-shadow:0 8px 28px rgba(0,0,0,.34);color:var(--dsw-alias-label-primary,#ddd);font-size:12px;line-height:18px}
 /* 封顶必须再用 id 选择器写一遍：宿主皮肤 dsh-claude-style 会注入
    body[data-dsh-claude-style] [role="dialog"]:not(...)（特异性 0,3,1），
    把 max-width 改成 calc(var(--dsh-claude-page-width,100vw) - 48px)、
@@ -3992,13 +3999,23 @@ window.__ModuleLoader__.load({
    残余风险：皮肤若改用 !important 或更高特异性，本封顶会再次失效。
    W8（2026-12-08 用户裁决「不需要一次性展示那么多，竖着滚轮滑动」）：宽度仍 420 封顶，
    高度收紧为 min(320px, calc(50vh)) —— 320px 上限 + 半屏比例；1026x602 视口下约 301px，
-   约 7 行两行式子代理行；内容多时纵向滚动（overflow-y:auto 保留），不再铺满大半屏。 */
+   约 7 行两行式子代理行；内容多时纵向滚动（overflow-y:auto 保留），不再铺满大半屏。
+   W10 注意：水平/垂直定位仍留在 .tp-menu 主规则，不并入本条 id 规则 —— @supports
+   回退规则特异性是 0,1,0，若定位写进 1,0,0 的 id 规则，老宿主回退会压不过而失效。 */
 #tp-menu-body{max-width:min(420px,calc(100vw - 24px));max-height:min(320px,calc(50vh));scrollbar-width:thin;scrollbar-color:rgba(128,128,128,.35) transparent}
-/* 不支持 CSS Anchor Positioning 的老宿主：退回顶部居中固定位置（top:56px 近似页头下方，
-   水平与主规则同款居中），至少不会掉到文档流末尾。不得残留 right:16px ——
-   那会把菜单拉回右缘对齐，与 W9 居中裁决矛盾（W9 同步去掉了该回退）。 */
+/* 老宿主回退之一：不支持 CSS Anchor Positioning（无 anchor() / position-anchor）。
+   退回顶部水平居中固定位置（top:56px 近似页头下方），至少不会掉到文档流末尾。
+   主规则把水平定位写成了 left:12px/right:12px，回退必须显式补 right:auto ——
+   否则 left:50% 与 right:12px 同时生效会按 CSS 2.1 过约束规则丢右值，语义漂移。
+   不得残留 right:16px：那会把菜单拉回右缘对齐，与居中裁决矛盾。 */
 @supports not (position-anchor: --tp) {
-  .tp-menu{top:56px;left:50%;transform:translateX(-50%)}
+  .tp-menu{top:56px;left:50%;right:auto;transform:translateX(-50%)}
+}
+/* 老宿主回退之二：支持 anchor() 但不支持 justify-self:anchor-center 的中间世代
+   Chromium。水平退化为 W9 的视口居中（垂直仍由主规则的 top:anchor(bottom)+8px
+   负责），代价是失去「以触发器为锚点」，如实记录在 reports/fix-w10-anchor-center.md。 */
+@supports not (justify-self: anchor-center) {
+  .tp-menu{left:50%;right:auto;transform:translateX(-50%)}
 }
 .tp-menu-head{display:flex;align-items:center;gap:8px;padding:4px 6px 8px}
 .tp-menu-title{flex:none;color:var(--dsw-alias-label-secondary,#999);font-size:11px}

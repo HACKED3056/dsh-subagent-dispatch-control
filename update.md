@@ -4,6 +4,24 @@
 
 ---
 
+## 1.1.4-dev 追加（W10 面板以触发器为锚点居中，未发版）— 2026-12-09
+
+**版本档位**：1.1.4-dev（未发版；随 1.2.0 统一发）。
+
+**提交 hash**：随本批提交回填。
+
+**内容**：用户第三轮定位裁决（覆盖 W9 视口居中）——「居中按进度（触发器）为锚点；超越内容时向两边拉伸，不要单边」。主规则改 `top:calc(anchor(bottom) + 8px); left:12px; right:12px; justify-self:anchor-center; bottom:auto`：`justify-self:anchor-center` 使菜单**中心精确对齐触发器中心**（偏差 0），`width:max-content` 保持内容少时窄、多时**两侧均衡伸展**（封顶 420 不变）；`left/right:12px` 为视口夹取安全带（inset-modified containing block），触发器被宿主皮肤顶出右缘 57px 时菜单自动平移回带内（右缘=视口右缘-12px）。删除 W9 的 `transform:translateX(-50%)`（避免双重偏移）；候选取舍：静态偏移 left:calc(anchor(center)-210px) 窄内容偏 53.2-90px 弃用、anchor(center)+translate 无法配 @position-try 夹取（实测左缘 -144.8px 出屏）弃用、position-area:center 抢垂直 top 弃用。回退两条（老宿主无 anchor → 视口居中；无 justify-self:anchor-center → 视口居中保底）均补 right:auto；`#tp-menu-body` 定位不并入 id 规则（保住 @supports 回退特异性）。
+
+**测试**：test-client 1540 通过 / 0 失败（1538+2，W9 视口居中断言改锚点居中语义，menuRule 防假绿模式）；test-badge-client 515 通过 / 0 失败（514+1，w10MenuRule 护栏 + 中间世代回退断言）；test.mjs 1752/0 不变；锚点校验 137 全过 0 失败。隔离页真实 Chromium 158 三项实测：窄内容（313.6/240 宽）中心偏差 0、宽内容两侧各 210、右溢 57px 场景菜单完整在视口内（32/32 项检查 true）。锚候选 W10-A/W10-B 已定向复验真红，待入组。
+
+**路由对账**：deepseek-flash·effort=max 显式三件套，一致。
+
+**部署状态**：本批仅改 client.js → 随本提交部署；宿主重启后生效（活体观感待用户确认）。
+
+**遗留**：极窄视口（<264px）min-width 240 与安全带的预存在边界、垂直向底部溢出（W8 遗留）均记录未修；W9/W10 锚候选（W9-A/B、W10-A/B 共 4 条）待下轮统一入组。
+
+---
+
 ## 1.1.4-dev 追加（W9 面板展开位置居中，未发版）— 2026-12-09
 
 **版本档位**：1.1.4-dev（未发版；随 1.2.0 统一发）。
