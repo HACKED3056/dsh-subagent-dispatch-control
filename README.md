@@ -10,8 +10,6 @@
   <img alt="开放插件市场" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdshopen.org%2Fbadge%2Fdsh-subagent-dispatch-control.json">
 </p>
 
-[![开放插件市场](https://img.shields.io/endpoint?url=https%3A%2F%2Fdshopen.org%2Fbadge%2Fdsh-subagent-dispatch-control.json)](https://dshopen.org/zh/plugins/dsh-subagent-dispatch-control/)
-
 <p align="center">
   <img src="docs/images/header.png" alt="dsh-subagent-dispatch-control：会话头部徽标与进度面板" width="900">
 </p>
