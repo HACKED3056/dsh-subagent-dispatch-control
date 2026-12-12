@@ -181,6 +181,10 @@ window.__ModuleLoader__.load({
     // 与上面两个图标的降级策略一致。
     const IconChevronRightOutlineRegular = primitives?.IconChevronRightOutlineRegular
       ?? ((props) => h('span', { ...props, 'aria-hidden': true }, '›'))
+    // 信息图标：官方 TeamModeToggle 行左侧信息按钮用 IconInfoOutlineRegular（size 11）。
+    // primitives 未导出该图标时退回文本「ⓘ」，与上面三个图标的降级纪律一致。
+    const IconInfoOutlineRegular = primitives?.IconInfoOutlineRegular
+      ?? ((props) => h('span', { ...props, 'aria-hidden': true }, 'ⓘ'))
 
     /** 白名单配置 namespace（官方 dsh-tool-subagent/model-selection-settings）。 */
     const SELECTION_NS = 'subagent-model-selection-settings'
@@ -514,6 +518,12 @@ window.__ModuleLoader__.load({
         'menu.deep.empty': '白名单为空，暂无可选的深度思考模型',
         // 【变更 2026-12-06 W4-I7】deep 子菜单「推理等级」下钻（只改 deepEffort）
         'menu.deep.effort.back.hint': '回到深度思考模型列表',
+        // 【变更 2026-12-11 1.3.0-dev W4】并发判断会话级开关行（主菜单分组 + 开关行）
+        'menu.group.flow': '并发判断',
+        'menu.flow.label': '并发评估与派发闸',
+        'menu.flow.on': '开启',
+        'menu.flow.off': '关闭',
+        'menu.flow.hint': '关闭后插件不再评分、弹卡或拦截并发派发；进度面板等只读功能不受影响',
         'notSet': '未设置',
       },
       en: {
@@ -556,6 +566,12 @@ window.__ModuleLoader__.load({
         'menu.deep.empty': 'Allowlist is empty; no deep-thinking model to pick',
         // [change 2026-12-06 W4-I7] deep sub-menu reasoning-effort drill-down (deepEffort only)
         'menu.deep.effort.back.hint': 'Return to the deep-thinking model list',
+        // [change 2026-12-11 1.3.0-dev W4] concurrency-judgment session toggle row (main menu)
+        'menu.group.flow': 'Concurrency judgment',
+        'menu.flow.label': 'Concurrency gate',
+        'menu.flow.on': 'On',
+        'menu.flow.off': 'Off',
+        'menu.flow.hint': 'Off: no scoring, card or dispatch gate; read-only panels unaffected',
         'notSet': 'Not set',
       },
     }
@@ -1589,6 +1605,73 @@ window.__ModuleLoader__.load({
         }
         return accepted
       }
+      // 【变更 2026-12-11 1.3.0-dev W4】并发判断会话级开关的写入通道。
+      //
+      // 与 writeDeepBinding 逐字同结构（读-改-写 + writeSessionsTable 统一
+      // 链路）：只改本会话条目的 dispatchFlow 一个字段，条目里既有的
+      // provider/model/effort/deep*/standard*/cheap*/tier 等字段原样保留，
+      // 其它会话条目一个不碰；delete 后重插把本会话键移到表尾；trimSessions
+      // 统一容量裁剪；只有 Host 接受（mutate === true）才返回 true，失败
+      // warn 一次（UI 侧不消费返回值，至少让控制台与排障有线索）。
+      //
+      // 与 deep 绑定不同的两点（有意为之）：
+      //   · 本开关没有「删除恢复默认」分支——显式 off 就是用户表态，
+      //     写 'off' 而不是删字段（删掉会被读取层当成「缺失 → 默认关」，
+      //     语义虽然同为关，但把用户的选择退化成「没设置过」，回执与
+      //     排障都无法区分）；
+      //   · 只接受严格布尔 true 写 'on'，其余一律写 'off'（fail-safe 方向
+      //     与读取层一致：读不准/写不确定时落到默认关，不制造额外干预）。
+      //
+      // 快照不可读（configForms 未就绪 / getSnapshot 抛错）→ buildOps 返回
+      // undefined → 放弃写入（绝不按空表覆盖别人的条目，同 W1-F-12）。
+      const writeFlowToggle = async (sessionId, enabled) => {
+        if (typeof sessionId !== 'string' || sessionId === '') return false
+        const readTable = (form) => {
+          const value = form?.getSnapshot?.()?.value
+          if (value === null || value === undefined) return undefined
+          const raw = value.sessions
+          if (raw === null || raw === undefined) return {}
+          return parseSessions(typeof raw === 'string' ? raw : '') ?? {}
+        }
+        const buildOps = () => {
+          let form
+          try {
+            form = configFormsOf()?.get?.(BRIDGE_NS)
+          } catch {
+            return undefined
+          }
+          if (form === null || typeof form !== 'object' || typeof form.mutate !== 'function') return undefined
+          const current = readTable(form)
+          // 快照不可读 → 放弃本次写入（绝不按空表覆盖别人的条目，同 W1-F-12）
+          if (current === undefined) return undefined
+          const table = current
+          const entry = { ...(entryOf(table[sessionId]) ?? {}) }
+          // 与 mergeSessions 一致的淘汰序：先删后插，键移到表尾
+          delete table[sessionId]
+          entry.dispatchFlow = enabled === true ? 'on' : 'off'
+          table[sessionId] = entry
+          // W1-F-02：容量上限对所有写入生效
+          return [{ op: 'set', path: ['sessions'], value: JSON.stringify(trimSessions(table)) }]
+        }
+        const accepted = await writeSessionsTable({
+          formOf: () => configFormsOf()?.get?.(BRIDGE_NS),
+          buildOps,
+          shouldStop: () => isDisposed(),
+          trackTimeout: (id) => activeTimeouts.add(id),
+          untrackTimeout: (id) => activeTimeouts.delete(id),
+          diagnose,
+        })
+        if (!accepted) {
+          try {
+            console.warn(
+              '[subagent-route-badge] concurrency-judgment toggle was not accepted by the Host;'
+              + ' the menu row may stay stale until the next successful write.',
+              { sessionId },
+            )
+          } catch {}
+        }
+        return accepted
+      }
       const hasOwnSelection = (sessionId) => {
         try {
           return window.localStorage?.getItem(`${STORAGE_KEY}:${sessionId}`) != null
@@ -1623,6 +1706,8 @@ window.__ModuleLoader__.load({
         writeDeepBinding,
         // 【变更 2026-12-06 W4-I7】深度思考推理等级只改 deepEffort
         writeDeepEffort,
+        // 【变更 2026-12-11 1.3.0-dev W4】并发判断会话级开关只改 dispatchFlow
+        writeFlowToggle,
         hasOwnSelection,
         hasBridge,
         bridgeFormOf,
@@ -2460,6 +2545,205 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    // ── 官方 TeamModeToggle 行 / Switch 原语的视觉复刻（【新增 2026-12-11 1.3.0-dev W7】）──
+    //
+    // 参数逐条取自宿主 app.asar 的 TeamModeToggle 行（CSS 类 _64OBAq_*）与 Switch
+    // 原语（CSS 类 _switch_1ik0f_5 / _thumb_1ik0f_33）。本工位只改呈现层：行读的仍是
+    // flowEnabled、点击仍调 onToggleFlow(!flowOn) 走 writeFlowToggle，状态层与写入通道
+    // 零改动。
+    //
+    // 为什么不用 OptionRow 的文字值行：用户实测对比官方「启用智能体团队协作」行后判定
+    // 文字值行不像开关。这里按官方行结构（左侧 label + 信息钮、右侧 Switch）整行复刻。
+    //
+    // 【变更 2026-12-11 1.3.0-dev W8】内边距与圆角改按本菜单 OptionRow 的节奏
+    // （optionStyle：'6px 7px' / --dsw-radius-sm），不再照搬官方 TeamModeToggle 行的
+    // '0 8px' / --dsw-radius-md——后者是官方面板语境，套进本徽标菜单会让开关行比相邻
+    // 行更宽、更凸，行节奏脱节（用户拿官方截图对比后判定开关块偏大）。行高（34px）、
+    // space-between、gap 16 仍按官方行口径保留。
+    /** 官方 Switch 轨道的基础样式；选中 / 禁用差异在组件内用三元补足。 */
+    const flowSwitchTrackStyle = {
+      boxSizing: 'border-box',
+      position: 'relative',
+      flex: '0 0 auto',
+      width: '36px',
+      height: '20px',
+      padding: '2px',
+      border: 0,
+      borderRadius: '999px',
+      cursor: 'pointer',
+    }
+    /** 官方 Switch 圆点样式；checked 时的位移与配色在组件内用三元补足。 */
+    const flowSwitchThumbStyle = {
+      display: 'block',
+      width: '16px',
+      height: '16px',
+      borderRadius: '50%',
+      transition: 'transform .12s ease',
+    }
+    /**
+     * 官方 TeamModeToggle 行的基础布局；hover 底色由状态驱动。
+     *
+     * 行高 34px、space-between、gap 16 对齐官方行；内边距与圆角跟随本菜单
+     * OptionRow 的节奏（optionStyle：'6px 7px' / --dsw-radius-sm）。官方行的
+     * '0 8px' / --dsw-radius-md 是面板语境，本菜单相邻行不是那个口径，照搬会让
+     * 开关行在菜单里显得更宽更凸、行节奏脱节（W8 用户截图对比后的判定）。
+     */
+    const flowRowBaseStyle = {
+      boxSizing: 'border-box',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: '16px',
+      width: '100%',
+      minHeight: '34px',
+      padding: '6px 7px',
+      borderRadius: 'var(--dsw-radius-sm)',
+      color: 'var(--dsw-alias-label-primary)',
+      fontSize: '13px',
+      lineHeight: '20px',
+      textAlign: 'left',
+      background: 'transparent',
+    }
+
+    /**
+     * 官方 Switch 原语的复刻：纯函数组件、不新增 hook（B-04 契约）。
+     *
+     * DOM 与宿主同构：button[role="switch"][aria-checked] + 内部 span 圆点。
+     * 官方 CSS 用 [aria-checked="true"] 属性选择器切换配色与位移；inline style 无法
+     * 表达属性选择器，这里用 checked 三元实现同一效果（复刻手段，非官方实现）。
+     * 官方还有 corner-shape: round（宿主新特性），border-radius 999px / 50% 已达成
+     * 同视觉，故省略。
+     *
+     * onChange 不是函数时视为「没有写入通道」（外部直挂 RouteBadge），组件仍渲染，
+     * 按官方 disabled 视觉降级（opacity .5 / cursor default），并置 disabled 属性。
+     */
+    function FlowSwitch(props) {
+      const { checked, onChange, label, title } = props
+      const disabled = typeof onChange !== 'function'
+      const trackStyle = {
+        ...flowSwitchTrackStyle,
+        background: checked ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-border-l3)',
+        ...(disabled ? { opacity: 0.5, cursor: 'default' } : {}),
+      }
+      const thumbStyle = {
+        ...flowSwitchThumbStyle,
+        background: checked
+          ? 'var(--dsw-alias-label-primary-foreground)'
+          : 'var(--dsw-alias-switch-thumb)',
+        transform: checked ? 'translate(16px)' : 'none',
+      }
+      // 官方 Switch 的 focus-visible 有 outline（官方 token）。inline style 无法表达
+      // 伪状态，这里在聚焦事件里按同一组 token 补 outline，失焦清掉；无法区分
+      // focus-visible 与鼠标聚焦，按聚焦即显环处理（诚实降级）。
+      const setFocusRing = (event, visible) => {
+        const element = event?.currentTarget
+        if (element === null || element === undefined) return
+        if (visible) {
+          element.style.outline = 'var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))'
+          element.style.outlineOffset = '2px'
+        } else {
+          element.style.outline = ''
+          element.style.outlineOffset = ''
+        }
+      }
+      return h('button', {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': checked === true,
+        'aria-label': label,
+        title,
+        disabled,
+        style: trackStyle,
+        onClick: disabled ? undefined : () => onChange(checked !== true),
+        onFocus: (event) => setFocusRing(event, true),
+        onBlur: (event) => setFocusRing(event, false),
+      }, h('span', { key: 'thumb', 'aria-hidden': true, style: thumbStyle }))
+    }
+
+    /**
+     * 并发判断开关行：官方 TeamModeToggle 行的整行复刻。
+     *
+     * 左侧 label + 信息钮，右侧 Switch；行高 / 间距 / hover 底色对齐官方行，
+     * 内边距与圆角跟随本菜单 optionStyle 的节奏（见 flowRowBaseStyle 注释）。
+     * hover 用 useState 驱动（先例是上面的 OptionRow；这里是新增组件，未给既有组件
+     * 加 hook，符合 B-04）。官方行 hover 只在开关可操作时出现
+     *（.row:has(.toggle:not(:disabled)):hover），这里用 writable 条件保持一致。
+     *
+     * 信息钮：官方用 Tooltip（side top / delayMs 300 / maxWidth 300）包住图标；
+     * 本插件没有 Tooltip 原语，退化为 button 的 title 承载说明（诚实降级，不伪造弹层）。
+     *
+     * 写入通道与状态层零改动：flowOn 由上层读桥接快照传入，点击 Switch 调用
+     * onChange → onToggleFlow(!flowOn)；回调不返回 Promise，行不阻塞 UI、菜单不关、
+     * 视图不换（与旧 OptionRow 的 onActivate 行为逐字一致）。
+     */
+    function FlowToggleRow(props) {
+      const { flowOn, onToggleFlow, t } = props
+      const writable = typeof onToggleFlow === 'function'
+      const [hover, setHover] = React.useState(false)
+      const label = t('menu.flow.label')
+      const hint = t('menu.flow.hint')
+      const rowStyle = {
+        ...flowRowBaseStyle,
+        background: hover ? 'var(--dsw-alias-interactive-bg-hover)' : 'transparent',
+      }
+      // 官方行 hover 的前提是开关可操作；不可写时不给 hover 反馈，避免暗示可点。
+      const hoverHandlers = writable
+        ? {
+            onMouseEnter: () => setHover(true),
+            onMouseLeave: () => setHover(false),
+            // 官方「行内 toggle focus-visible 时行背景同为 hover 色」。React 合成
+            // focus 事件会冒泡，用行级 onFocus/onBlur 复刻；inline style 无法写
+            // :has(:focus-visible)，此口径下信息钮聚焦也会点亮行，属诚实降级。
+            onFocus: () => setHover(true),
+            onBlur: () => setHover(false),
+          }
+        : {}
+      return h('div', { style: rowStyle, ...hoverHandlers }, [
+        h('span', {
+          key: 'label',
+          style: { display: 'inline-flex', alignItems: 'center', gap: '4px', minWidth: 0 },
+        }, [
+          h('span', {
+            key: 'text',
+            style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+          }, label),
+          h('button', {
+            key: 'info',
+            type: 'button',
+            // 官方 Tooltip 无对应原语，用原生 title 承载同一句说明（诚实降级）。
+            title: hint,
+            'aria-label': hint,
+            style: {
+              boxSizing: 'border-box',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '20px',
+              height: '20px',
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'var(--dsw-alias-label-caption)',
+              flex: '0 0 auto',
+              zIndex: 1,
+              cursor: 'pointer',
+            },
+          }, h(IconInfoOutlineRegular, { key: 'icon', size: 11, 'aria-hidden': true })),
+        ]),
+        h(FlowSwitch, {
+          key: 'switch',
+          checked: flowOn === true,
+          // 不 return onToggleFlow 的 Promise：与旧行 onActivate 一样不等 await，
+          // 行不阻塞 UI；快照订阅回读后自然刷新。
+          onChange: writable
+            ? (next) => { onToggleFlow(next === true) }
+            : undefined,
+          label,
+          title: hint,
+        }),
+      ])
+    }
+
     // ═════════════════════════════════════════════════════════════════
     // ── [K] 槽位外壳：SubagentRouteBadge（投影/选择/目录订阅 + 桥接同步）
     // ═════════════════════════════════════════════════════════════════
@@ -2476,9 +2760,13 @@ window.__ModuleLoader__.load({
      * 因此本函数必须在组件顶层**无条件调用一次**（它本身不是组件）。
      *   1) P2-4 / P2-3 启动对账（本地选择 ↔ Host 条目，幂等）；
      *   2) /tier 命令 → 徽标单向采纳（Host sessions 表 → 本地选择）；
-     *   3) /tier 档位绑定 → 展示（deepBinding，只读刷新）。
+     *   3) /tier 档位绑定 → 展示（deepBinding，只读刷新）；
+     *   4) 【变更 2026-12-11 1.3.0-dev W4】并发判断开关 → 展示
+     *      （sessions[sessionId].dispatchFlow，'on' 视为开，其余按默认关）。
      *
-     * @returns {object|undefined} deepBinding（未设置时 undefined）
+     * @returns {{ deepBinding: object|undefined, flowEnabled: boolean }}
+     *   桥接快照的复合读数：deep 绑定（未设置时 undefined）与并发判断
+     *   开关（缺失 / 脏值 / 读不到一律 false = 默认关）。
      */
     function useHostBridgeSync({ stores, sessionId, bridgeEpoch, selectionHandle, reasoningIndex }) {
       // ── P2-4 / P2-3 启动对账（补「选择桥接无启动对账」与「effort 降级只有文案」）──
@@ -2583,11 +2871,25 @@ window.__ModuleLoader__.load({
       // 【变更 2026-11-27 深度行可切换】该行可点击切换深度模型，写入走
       // stores.writeDeepBinding（见 apply 作用域）；本订阅仍只负责读侧刷新。
       //
-      // 做法：同样订阅桥接表单，快照一变就重读本会话的 deep 绑定并 setState。
+      // 做法：同样订阅桥接表单，快照一变就重读本会话的 deep 绑定与并发判断
+      // 开关并 setState（复合快照，见下）。
       // 表单缺失 / 形状残缺 / 会话 id 为空 → 跳过（deepBinding 保持 undefined，
       // 菜单行显示「未设置」）；服务晚到时 inject 回调的 catalog.refresh() 一类
       // 通知会让外壳重渲染，本 effect 随之重建订阅。
-      const [deepBinding, setDeepBinding] = React.useState(undefined)
+      // 【变更 2026-12-11 1.3.0-dev W4】复合快照：deep 绑定 + 并发判断开关。
+      //
+      // 为什么仍是一个 useState（B-04 / Rules of Hooks 契约：本函数在组件
+      // 顶层无条件执行，hook 数量与顺序必须稳定）：并发判断开关与 deep 绑定
+      // 读的是**同一份**桥接快照，交给同一个订阅回读最自然；换成复合对象后
+      // 每次快照变化 setState 都产生新对象，外壳必然重渲染——deep 绑定原先
+      // 只在有绑定时换新对象（undefined → undefined 会被 React bail），
+      // 单靠它无法保证开关行在快照更新后刷新。
+      //
+      // 不新增订阅：仍然复用下面这个既有 effect 的 form.subscribe(rebind)。
+      const [hostBridgeState, setHostBridgeState] = React.useState({
+        deepBinding: undefined,
+        flowEnabled: false,
+      })
       React.useEffect(() => {
         if (typeof sessionId !== 'string' || sessionId === '') return undefined
         let form
@@ -2603,20 +2905,26 @@ window.__ModuleLoader__.load({
 
         const rebind = () => {
           try {
-            setDeepBinding(stores.readTierBindings?.(sessionId))
+            setHostBridgeState({
+              deepBinding: stores.readTierBindings?.(sessionId),
+              // 并发判断开关：与 deep 绑定读同一份快照。只认字面量 'on'
+              // （W1 flow-state 契约：'on' 才是开；'off' / 缺失 / 脏值一律
+              // 按默认关显示，与宿主读取层对同一份数据的解释保持一致）。
+              flowEnabled: stores.readHostSession?.(sessionId)?.dispatchFlow === 'on',
+            })
           } catch {
-            setDeepBinding(undefined)
+            setHostBridgeState({ deepBinding: undefined, flowEnabled: false })
           }
         }
 
         // 挂载先读一次：绑定可能在本 effect 建立之前就已写入。
         rebind()
-        // 之后快照每次变更（/tier 再写 / 其它会话写表）都重读一次。
+        // 之后快照每次变更（/tier 再写 / 其它会话写表 / 本菜单写开关）都重读一次。
         return form.subscribe(rebind)
         // W1-F-03：桥接晚到 / 重挂 → 纪元变化 → 重跑本 effect 重建订阅。
       }, [sessionId, bridgeEpoch])
 
-      return deepBinding
+      return hostBridgeState
     }
 
     function makeSlotComponent(stores, fallbackT) {
@@ -2674,9 +2982,13 @@ window.__ModuleLoader__.load({
           catalog.load()
         }, [catalog])
 
-        const deepBinding = useHostBridgeSync({
+        // 【变更 2026-12-11 1.3.0-dev W4】桥接快照的复合读数：
+        //   · deepBinding：/tier 档位绑定的只读展示数据；
+        //   · flowEnabled：本会话并发判断开关（'on' 视为开，其余默认关）。
+        const hostBridgeState = useHostBridgeSync({
           stores, sessionId, bridgeEpoch, selectionHandle, reasoningIndex,
         })
+        const deepBinding = hostBridgeState.deepBinding
 
         const t = typeof props.t === 'function' ? props.t : fallbackT
 
@@ -2708,6 +3020,11 @@ window.__ModuleLoader__.load({
           parentRoute: routeFromSelection(selection),
           // /tier 档位绑定的只读展示数据（undefined = 未设置，菜单行显示「未设置」）
           deepBinding,
+          // 【变更 2026-12-11 1.3.0-dev W4】并发判断开关：读数来自同一份桥接快照
+          // （sessions[sessionId].dispatchFlow），写入走 writeFlowToggle
+          // （与 writeDeepBinding 同款读-改-写单条 set sessions）。
+          flowEnabled: hostBridgeState.flowEnabled === true,
+          onToggleFlow: (enabled) => stores.writeFlowToggle(sessionId, enabled),
           t,
           onSelect: (route) => { selectionHandle.write(route) },
           // 【变更 2026-11-27 深度行可切换】深度思考选择写 Host 桥接表
@@ -3051,12 +3368,16 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 主视图：继承 / 模型 › / 推理等级 › / 深度思考行（[J] 区 / W1-F-07：
-     * 从 RouteBadge 内搬迁，渲染与顺序逐字保留）。
+     * 主视图：继承 / 模型 › / 推理等级 › / 深度思考行 / 并发判断开关
+     *（[J] 区 / W1-F-07：从 RouteBadge 内搬迁，渲染与顺序逐字保留；
+     *  【变更 2026-12-11 1.3.0-dev W4】追加并发判断开关；
+     *  【变更 2026-12-11 1.3.0-dev W8】开关行改为无可见分组标题的裸行，
+     *  直接跟在主菜单最后一行之后，对齐官方「启用智能体团队协作」行）。
      */
     function buildMainRows({
       routes, allowlistStatus, allowlistEnabled, selectedRoute, selectedKey, currentRoute,
       currentReasoning, currentEffortName, nameIndex, t, onSelect, onSelectDeep, deepBinding,
+      flowEnabled, onToggleFlow,
       setOpen, setView,
     }) {
       const children = []
@@ -3162,6 +3483,49 @@ window.__ModuleLoader__.load({
         ...(onSelectDeep === undefined ? {} : { chevron: true, onActivate: () => setView('deepModels') }),
       }))
       children.push(h(MenuGroup, { key: 'grp-pick', label: undefined }, pickRows))
+
+      // 第三段：并发判断开关行（【变更 2026-12-11 1.3.0-dev W4】会话级开关）
+      //
+      // 语义：本会话是否启用「并发判断」干预层（任务评分 / 并发确认卡 /
+      // 计划闸解锁 / 派发闸）。默认关；关闭时插件只保留只读能力（进度面板、
+      // 看门狗、完成提醒、报告），不再因判断层介入并发派发。
+      //
+      // 【变更 2026-12-11 1.3.0-dev W7】呈现层升级为官方 TeamModeToggle 同款整行：
+      // 左侧 label + 信息钮、右侧 Switch；不再用 OptionRow 的文字值（开启 / 关闭）。
+      // 为什么换：用户实测对比官方「启用智能体团队协作」行（截图）后判定文字值行
+      // 不像开关，本工位只动呈现层。
+      //
+      // 显示值只认字面量 'on'：'off' / 缺失 / 脏值一律按默认关显示——菜单与宿主
+      // 读取层（W1 flow-state）对同一份数据的解释必须一致，不能让一个宽容解析把
+      //「读到别的东西」渲染成确定的开启。FlowToggleRow 里同样用 flowOn === true。
+      //
+      // 切换行为与旧行逐字一致：onToggleFlow(!flowOn)，**不关菜单、不换视图**；
+      // 写入不阻塞 UI（不等 await），行靠桥接快照订阅回读后自然刷新。
+      // onToggleFlow 缺失（外部直挂 RouteBadge）时 Switch 仍渲染，FlowSwitch 内部
+      // 按 disabled 语义降级（不可切换）。
+      //
+      // 【变更 2026-12-11 1.3.0-dev W8】去掉可见分组标题，改纯容器：
+      // 官方「启用智能体团队协作」行没有分组标题，直接跟在「更多模型」行之后；
+      // 本菜单原先用 MenuGroup(label='并发判断') 包了一层，多渲染出约 26px 的灰色
+      // 小标题，开关块因此比官方行厚。现在容器改纯 div（role='group' + aria-label
+      // 承载同一 i18n 键 'menu.group.flow'），不渲染任何可见标题行，开关行直接跟
+      // 在本菜单最后一行之后。键保留不删：aria-label 与测试断言仍按字典核对。
+      //
+      // menu.flow.on / menu.flow.off 两个键保留不删：/dispatch 回执与测试断言仍按
+      // 字典核对；行内不再渲染文字值，避免与官方开关行视觉不一致。
+      const flowOn = flowEnabled === true
+      children.push(h('div', {
+        key: 'grp-flow',
+        role: 'group',
+        'aria-label': t('menu.group.flow'),
+      }, [
+        h(FlowToggleRow, {
+          key: 'flow-toggle',
+          flowOn,
+          onToggleFlow,
+          t,
+        }),
+      ]))
       return children
     }
 
@@ -3245,8 +3609,10 @@ window.__ModuleLoader__.load({
         // 【变更 2026-11-27 深度行可切换】新增 onSelectDeep：深度思考子菜单的写入通道
         // 【变更 2026-12-06 W4-I7】新增 onSelectDeepEffort：深度思考推理等级
         // （只改 deepEffort，provider/model 不动）
+        // 【变更 2026-12-11 1.3.0-dev W4】新增 flowEnabled / onToggleFlow：
+        // 并发判断会话级开关（读数 / 写入通道，主菜单开关行使用）
         selectedEffort, reasoningIndex, nameIndex, parentRoute, deepBinding, t, onSelect, onSelectDeep,
-        onSelectDeepEffort,
+        onSelectDeepEffort, flowEnabled, onToggleFlow,
       } = props
       const [open, setOpen] = React.useState(false)
       const [hover, setHover] = React.useState(false)
@@ -3398,6 +3764,7 @@ window.__ModuleLoader__.load({
         children.push(...buildMainRows({
           routes, allowlistStatus, allowlistEnabled, selectedRoute, selectedKey, currentRoute,
           currentReasoning, currentEffortName, nameIndex, t, onSelect, onSelectDeep, deepBinding,
+          flowEnabled, onToggleFlow,
           setOpen, setView,
         }))
       }
@@ -3851,7 +4218,7 @@ window.__ModuleLoader__.load({
      * 核对「宿主是否真的加载了新 bundle」。旧值 'v7-segments' 自 2026-11-28
      * 的 latestDispatch / orphan / errorAt 合入后已不代表当前构建。
      */
-    const CLIENT_REV = 'v1.1.1'
+    const CLIENT_REV = 'v1.3.0-dev'
     // 展示上限已取消：菜单改为**全部显示 + 滚动**（用户反馈「不显示完全的，或者没有滚动条的」）。
     // W5-P3-01：MAX_VISIBLE 死常量已删（全插件含 test*.mjs 0 引用；旧注释「保留为向后兼容旧测试」不实）。
     // 不要重新引入常量裁剪 —— 上限由菜单 max-height + overflow-y 滚动承担。

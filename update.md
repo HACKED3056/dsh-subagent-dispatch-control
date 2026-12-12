@@ -4,6 +4,43 @@
 
 ---
 
+## 1.3.0-dev 并发判断会话级开关（默认关）— 2026-12-11
+
+**版本档位**：1.3.0-dev（未发版；package.json 1.2.0 → 1.3.0-dev）。
+
+**日期**：2026-12-11（Asia/Shanghai）。
+
+**提交 hash**：待 lead 落笔（本条目由 W5 收口工位落笔，未 git 提交、未部署）。
+
+**批次内容**（会话级「并发判断干预层」开关，默认关；W1-W4 实现 + W5 收口）：
+
+1. **状态层与命令入口**（W1）：新增 `lib/flow-state.mjs`——`flowEnabledOf` 同步读 settings 会话表 `dispatchFlow` 字段（'on' / 'off'，缺失与脏值回退默认关）；`/dispatch off|on` 子命令写同一字段，off 写成功后才撤销既有并发确认并摘除既有计划批准；plan-gate 增加关态批准旁路与 `clearPlanApprovalFor`；`Config.dispatchFlowDefault` 接线一次。
+2. **三闸关态旁路**（W2）：并发确认闸、进度面板闸、派发硬闸在会话键取得之后、判定/占位之前旁路——关态放行；关闸不关账（台账 / 中断 / 报错 / 投影 / 面板照常）；读取异常按默认关处理。
+3. **工具与提示层两态**（W3）：`suggest_concurrency` 关态短路（不评分、不弹卡、不进 plan-first，返回固定引导文本，单一常量源）；系统提示 `tool:suggest_concurrency` 段 text 函数化（关态短引导，开态与引入前逐字一致）。
+4. **UI 入口**（W4）：子代理模型菜单新增「并发判断」分组与开关行（显示值只认字面量 'on'；写入通道 `writeFlowToggle` 只改 `dispatchFlow`，写失败如实 warn；zh/en i18n 各 5 键）。
+5. **本收口工位（W5）**：版本与套件注册（package.json 1.3.0-dev、test:all 28 → 31、test-counts SUITES 28 → 31）；AGENTS.md §三开关边界 / §七行为面一行 / §二与§九锚数 142 → 150；docs/PACKAGE-README.md 新增开关机制段（默认关、两入口、关态边界、观察面保留清单、UI 与命令撤销差异）；批次标记 v1.1.2 → 1.3.0-dev（仅 lib/*.mjs 与 client.js 注释行，代码零改动）；变异锚修 M20 指向 + 入组 M143-M150 共 8 锚，变异闸 SUITES 27 → 30。
+
+**测试数字**（`node scripts/test-counts.mjs` 实测，31 套件；与静态断言计数分列、不相加）：汇总行 check 合计 **6404 通过 / 0 失败**，31/31 套件退出码 0。关键套件：test.mjs 1756/0、test-client 1571/0、test-badge-client 567/0、test-badge-integration 86/0、test-integration 477/0、test-plan-gate 475/0、test-command-dispatch 103/0、test-flow-command 61/0、test-flow-gates 33/0、test-flow-tool 36/0、test-concurrency-count 88/0、test-gap-client 181/0。静态 `assert.` 总行数另计 **1807**（与上表不相加）。`npm run test:all` 31 套件链路 rc=0。
+
+**路由对账**：本批 W1-W5 计划档均为 magpie/auto/deepseek-flash · effort=max 显式三件套；W5 回执与本行一致；W1-W4 由 lead 按回执复核（本条目由 W5 落笔，未见偏离记录）。
+
+**锚号变化**：142 → 150（M143-M150 入组 8 条；修 M20 指向（lib/gate.mjs 现状缩进，语义不变）；`--check-anchors` 150/150；M143-M150 逐锚 `--only` 抓取率 1/1）。全量 150 锚变异闸整跑不在本批，留待发版批（见 TODO.md）。
+
+**部署状态**：未部署（未 git 提交）；待 lead 提交后按 AGENTS 纪律同步 ~/.dsh/plugins/dsh-subagent-dispatch-control 并重启宿主生效；菜单开关行无 GUI 真机点验。
+
+**批次内容（续：W7/W8 两轮视觉收口；W10 收口补记，本节上段 W1-W5 条目保留不动）**：
+
+6. **开关行拨杆化（W7）**：并发判断开关行由文字值 OptionRow 改为官方 Switch 同构复刻：36×20 胶囊轨道（padding 2 / radius 999px）、16px 圆点（radius 50% / `transform .12s ease`）、选中 `--dsw-alias-brand-primary`、未选 `--dsw-alias-border-l3`、`role=switch` 与 `aria-checked`；左侧 label 加信息钮（ⓘ 与原生 title 提示；本插件无 Tooltip 原语，按诚实降级记录，不伪造弹层）；行 hover 与 focus 环按官方 token 复刻，无法区分 focus-visible 的两处降级已如实注释。状态读取层与写入通道 writeFlowToggle 零改动。
+7. **开关行瘦身（W8）**：去掉「并发判断」可见分组标题，改纯 div 容器并保留 `role=group` 与 `aria-label` 的 aria 分组语义（i18n 键不删）；行内边距与圆角由官方面板语境改按本菜单 optionStyle 节奏（'6px 7px' 与 --dsw-radius-sm），行高 34px、space-between、gap 16 保留；官方 Switch 原语本体零偏离。
+
+**测试数字（W7/W8 复跑演进；W5 原始数字见本节上段，保留不删）**：test-client 1571 → 1577（1577 通过 / 0 失败；W7 +6）；test-badge-client 567 → 590（590 通过 / 0 失败；W7 +22、W8 +1）；两套件增量合计 +29。W10 收口复跑同值，另 `--check-anchors` 150/150 通过、`node --check client.js` 通过。
+
+**部署状态（W10 补记；本节上段记「未部署」，实际部署为提交前既成事实例外）**：按用户指示先部署验证，部署发生在 git 提交之前：W5 全批 15 文件（清单：AGENTS.md、TODO.md、package.json、update.md、docs/PACKAGE-README.md、lib 9 文件、client.js）同步部署目录，W7/W8 仅 client.js 直推部署目录，构成 AGENTS.md §九「已提交批次才同步」的既成事实例外。例外原因：用户要求先部署验证开关行 UI，未等 git 提交。核对方式：部署副本与工作树 `cmp` 逐字节一致（W7/W8 已实测；W10 收口复核 client.js 并再次同步）。W10 收口将 client.js `CLIENT_REV` 由 'v1.1.1' bump 为 'v1.3.0-dev'（部署核对锚），client.js 同步部署目录后逐字节一致，部署副本 `CLIENT_REV` 核对为 'v1.3.0-dev'。复核另发现清单中的部署副本 lib/index.js 仍为 HEAD 版（缺 1.3.0-dev 的 dispatchFlowDefault 接线，属 W5 部署漏项），本工位写域只含 client.js，未补同步，已上报 lead。**lead 补同步（2026-12-11 18:2x）**：lib/index.js 与 update.md（本条目 W10 补记版）已补同步部署目录并 cmp 一致，另顺手对齐部署目录里的旧副本 scripts/test-counts.mjs（非运行面）；全目录 cmp 清点后除历史 .bak-* 备份外零不一致，修正口径：W5 实际同步 14/15 文件（漏 index.js），本行补齐即全批 15+1 文件齐。未提交、未发版保持占位：提交 hash 与发版字段待 lead 回填。
+
+**终审结论**：W6 主批终审 PASS-with-issues（两问题已处置）；W9 开关行终审 PASS-with-issues（本工位 W10 收口其中两项：update.md 补记与断言窗口化，CLIENT_REV bump 同批落地）。
+
+---
+
 ## 1.2.0（发版：用户向更新说明重写 + 1.1.4-dev 全批收口）— 2026-12-09
 
 **版本档位**：1.2.0（发版条目）。版本徽标档位 1.2.0。package.json 与 README 版本徽标当前仍为 1.1.1，由发版提交统一同步——本工位写域仅 README.md / update.md / reports，未改版本字段，占位待发版提交回填。

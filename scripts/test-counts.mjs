@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test-counts.mjs —— 包内 28 套件（02 的 19 + 徽标 2 + 共享断言器 1 + gap 6）实跑计数生成器（W7-007 文档口径唯一来源）。
+ * test-counts.mjs —— 包内 31 套件（02 的 19 + 徽标 2 + 共享断言器 1 + gap 6 + 并发判断开关 3）实跑计数生成器（W7-007 文档口径唯一来源）。
  *
  * 【变更 2026-11-29 63-合并 M3】徽标两套件（test-badge-client.mjs / test-badge-integration.mjs）
  * 从 01-route-badge 迁入包内并入矩阵（18 → 20）；01 源目录两套件仍在「可用则跑」的
@@ -10,6 +10,10 @@
  * SUITES 21 → 28，与 package.json test:all 集合一致（20 → 28）；01 兄弟目录存在时
  * 本树输出 23 → 30 行。test-harness 无汇总行（0 断言，rc0 即通过），按零断言套件
  * 特判记 0/0/0，不判异常（否则 pass=null 会被自身判成失败）。
+ *
+ * 【变更 2026-12-11 W5 并发判断开关批次】登记 3 个并发判断开关套件（test-flow-command /
+ * test-flow-gates / test-flow-tool）：SUITES 28 → 31，与 package.json test:all 集合同步
+ * （28 → 31）；01 兄弟目录存在时本树输出 30 → 33 行。
  *
  * 为什么需要：README / README-GITHUB / docs 里的测试数字长期手写，导致 1650/1240/44/66
  * 等旧值与实际输出系统性脱节（W7-007）。本脚本对每个套件单独 spawn：
@@ -40,6 +44,7 @@ const SUITES = [
   'test/test-concurrency-count.mjs', 'test/test-plan-gate.mjs', 'test/test-resume.mjs',
   'test/test-tier-card.mjs', 'test/test-tier-command.mjs', 'test/test-tier-config.mjs',
   'test/test-tier-inject.mjs', 'test/test-tier-ledger.mjs', 'test/test-tier-policy.mjs', 'test/test-command-dispatch.mjs',
+  'test/test-flow-command.mjs', 'test/test-flow-gates.mjs', 'test/test-flow-tool.mjs',
   'test/test-harness.mjs',
   'test/test-gap-gates.mjs', 'test/test-gap-tier.mjs', 'test/test-gap-workflow.mjs',
   'test/test-gap-runtime.mjs', 'test/test-gap-notice.mjs', 'test/test-gap-client.mjs',
