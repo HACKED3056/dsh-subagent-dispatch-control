@@ -3,8 +3,8 @@
  * scripts/pre-commit.mjs —— 变更日志机检（本地 git hook，纯 Node，无 husky/CI 依赖）。
  *
  * 背景：AGENTS.md 的变更日志纪律长期靠自觉，实测 3/3 批次违约（D3 git 取证）。
- * 本脚本把可机检的部分落到提交入口：staged 含插件改动时，必须同批提交 update.md 与
- * TODO.md，且 update.md 顶部有本批新增条目、测试数字格式合格、锚号变化字段齐全。
+ * 本脚本把可机检的部分落到提交入口：staged 含插件改动时，必须同批提交 update.md，
+ * 且 update.md 顶部有本批新增条目、测试数字格式合格、锚号变化字段齐全。
  *
  * 用法：
  *   node scripts/pre-commit.mjs              # 检查当前暂存区（默认行为）
@@ -14,7 +14,7 @@
  *
  * 设计边界（为什么这样做）：
  *   1. 只对「插件改动批次」强制：staged 含 lib/、client.js、package.json、cordis.patch.yml
- *      （或已 staged update.md / TODO.md 之一）时触发；纯文档/报告批次放行，避免把变更日志
+ *      （或已 staged update.md）时触发；纯文档/报告批次放行，避免把变更日志
  *      纪律扩大到不相关提交（审计 D3 5.5 的验证口径）。
  *   2. 只校验「顶部有新增条目」，不校验提交 hash 值：hash 语义是代码提交 hash，commit 前
  *      不可知；日志提交 hash 由 update.md 头部说明承载。
@@ -42,7 +42,6 @@ const PLUGIN_SURFACE = [
 ]
 
 const UPDATE_FILE = 'update.md'
-const TODO_FILE = 'TODO.md'
 
 const HELP = `用法：
   node scripts/pre-commit.mjs                检查暂存区（默认）
@@ -51,7 +50,7 @@ const HELP = `用法：
   node scripts/pre-commit.mjs --help         显示本说明
 
 检查内容（staged 含插件改动时）：
-  1. update.md 与 TODO.md 必须同批 staged；
+  1. update.md 必须同批 staged；
   2. update.md 顶部必须有本提交新增的「## 」批次小节；
   3. 该小节的测试数字必须是「套件 N/M」或「N 通过 / 0 失败」，且失败数为 0；
   4. 条目若声称锚号变化，必须写明「N → M」（示例：61 → 87）。
@@ -171,20 +170,16 @@ function checkChangelog(root, staged) {
   const errors = []
   const warnings = []
   const hasUpdate = staged.includes(UPDATE_FILE)
-  const hasTodo = staged.includes(TODO_FILE)
   const pluginTouched = staged.some(isPluginSurface)
-  const changelogTouched = hasUpdate || hasTodo
+  const changelogTouched = hasUpdate
 
   if (!pluginTouched && !changelogTouched) {
-    console.log('变更日志机检：staged 未涉及插件改动面（lib/、client.js、package.json、cordis.patch.yml、update.md、TODO.md），按文档/报告批次放行。')
+    console.log('变更日志机检：staged 未涉及插件改动面（lib/、client.js、package.json、cordis.patch.yml、update.md），按文档/报告批次放行。')
     return { errors, warnings, skipped: true }
   }
 
   if (!hasUpdate) {
     errors.push('staged 缺少 update.md：插件改动批次必须在 update.md 顶部追加一节（本次提交是否漏了变更日志）。')
-  }
-  if (!hasTodo) {
-    errors.push('staged 缺少 TODO.md：update.md 与 TODO.md 必须同批提交（update.md 记改了什么，TODO.md 记接下来做什么）。')
   }
   if (errors.length > 0) return { errors, warnings }
 
@@ -243,7 +238,7 @@ function installHook(root) {
   const content = [
     '#!/bin/sh',
     '# ' + HOOK_MARKER + '：由 scripts/pre-commit.mjs --install 生成。',
-    '# 校验 staged 含插件改动时必须同批提交 update.md + TODO.md，并检查顶部条目/测试数字/锚号变化字段。',
+    '# 校验 staged 含插件改动时必须同批提交 update.md，并检查顶部条目/测试数字/锚号变化字段。',
     '# 卸载：删除本文件。绕过：git commit --no-verify（故意绕过须在 update.md 留痕）。',
     'if ! command -v node >/dev/null 2>&1; then',
     '  echo "pre-commit：未找到 node，无法执行变更日志机检（请把 node 加入 PATH，或删除本 hook）" >&2',
@@ -313,7 +308,7 @@ function main() {
     return 1
   }
   if (skipped !== true) {
-    console.log('变更日志机检通过：update.md + TODO.md 同批、顶部新增条目、测试数字与锚号变化字段合格。')
+    console.log('变更日志机检通过：update.md 同批、顶部新增条目、测试数字与锚号变化字段合格。')
   }
   return 0
 }

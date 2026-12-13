@@ -4,6 +4,33 @@
 
 ---
 
+## 1.3.1-dev 纪律全局注入 + 闸降级可见化 + 串行降级检测（W1-W3，2026-12-13）
+
+**版本徽标档位**：1.3.1-dev（未发版；package.json 1.3.0-dev → 1.3.1-dev）。
+
+**日期**：2026-12-13（Asia/Shanghai）。
+
+**提交 hash**：待 lead 落笔（本条目由 W3 收尾工位落笔，未 git 提交、未部署）。
+
+**批次内容**（1.3.1「闸门自证与纪律全局注入」；W1/W2 实现，W3 收尾）：
+
+1. **纪律全局注入**（W1）：`lib/services.mjs` 新增导出常量 `CONDUCT_PROMPT_TEXT`（283 码点，预算上限 400）与第三个 systemPrompt 段 `team-preflight:conduct`（order base+2、回退 502）；承载四条跨仓库纪律（错误不降级 / 阻塞声明 / 任务书粒度 / 禁复用）与段尾 AGENTS.md 指引句，纯静态字符串，判断层关态开态同串。新套件 `test/test-conduct-prompt.mjs` 41 断言。
+2. **闸降级可见化**（W2）：新增零依赖叶子模块 `lib/gate-notice.mjs`（231 行；容量 512 FIFO / TTL 20 分钟 / 读后清），并发确认闸四个降级分支在既有 `warnOnce` 之外叠加 `noteGateDegraded`，把「本次按放行处理 + 降级原因 + 放行不等于已授权」注入模型上下文；无会话键分支按取舍只留宿主日志（不造无法消费的假注入通道）。
+3. **串行降级检测**（W2）：`subagent/end` 收尾后记「最后一路 end」时刻，下一次派发进入 guard 判定前检查「距最后 end > 10 分钟且仍无在跑/在途」→ 入队 `serial-suspect` 提醒（只提醒不拦截、无定时器、每轮最多一次）；`lib/notice.mjs` post-execute 注入段新增两段 section。新套件 `test/test-gate-notice.mjs` 50 断言。
+4. **本收口工位（W3）**：版本与套件注册（package.json 1.3.0-dev → 1.3.1-dev、test:all 31 → 33、test-counts SUITES 31 → 33）；effect 三口径过期点同步（scripts/effect-probe.mjs expected 9 → 10、lib/index.js 注释 2 提示/9 → 3 提示/10、docs 两处 6/5/9 → 6/5/10）；变异闸 SUITES 30 → 32 并入 M151-M153 三锚；写域外最小必要同步：`test/test-gap-client.mjs` 8 处套件计数（SUITES 31 → 33、BADGE_DIR 输出 33 → 35 等）与 `test/test-main-4.mjs` [63] 版本期望 1.3.0-dev → 1.3.1-dev（不改则 9 条断言红）。
+
+**测试数字**（`node scripts/test-counts.mjs` 实测，33 套件；与静态断言计数分列、不相加）：汇总行 check 合计 6526 通过 / 0 失败，33/33 套件退出码 0。关键套件：test.mjs 1756/0、test-client 1577/0、test-badge-client 590/0、test-badge-integration 86/0、test-integration 477/0、test-plan-gate 475/0、test-gap-client 183/0、test-conduct-prompt 41/0、test-gate-notice 50/0。package.json test:all 同集合 33 套件注册齐全（新增两套件已入列）。
+
+**路由对账**：本批 W1/W2/W3 计划档均为 magpie/auto/deepseek-flash · effort=max 显式三件套；W3 回执与本行一致。
+
+**锚号变化**：150 → 153（M151-M153 入组 3 条：纪律段文案 / 闸降级可见化接线 / 串行检测钩子；变异闸 SUITES 30 → 32 使新套件能抓到红点；`--check-anchors` 153/153；M151-M153 逐锚 `--only` 抓取率 1/1、退出码 0）。候选取舍与未入组理由见 reports/conduct-gate.md 第三节。
+
+**effect 计数差异留痕**：计划 7/10/6 → 实际 6/10/5。原因：无 systemPrompt 服务档不登记空 effect（FIX17 纪律），计划预估未算准服务档位；实际值由 scripts/effect-probe.mjs 复跑与 test.mjs [44] 断言共同锚定。
+
+**部署状态**：未部署（未 git 提交）；待 lead 提交后按 AGENTS 纪律同步 ~/.dsh/plugins/dsh-subagent-dispatch-control 并重启宿主生效。
+
+---
+
 ## 1.3.0-dev 并发判断会话级开关（默认关）— 2026-12-11
 
 **版本档位**：1.3.0-dev（未发版；package.json 1.2.0 → 1.3.0-dev）。
@@ -38,6 +65,8 @@
 **部署状态（W10 补记；本节上段记「未部署」，实际部署为提交前既成事实例外）**：按用户指示先部署验证，部署发生在 git 提交之前：W5 全批 15 文件（清单：AGENTS.md、TODO.md、package.json、update.md、docs/PACKAGE-README.md、lib 9 文件、client.js）同步部署目录，W7/W8 仅 client.js 直推部署目录，构成 AGENTS.md §九「已提交批次才同步」的既成事实例外。例外原因：用户要求先部署验证开关行 UI，未等 git 提交。核对方式：部署副本与工作树 `cmp` 逐字节一致（W7/W8 已实测；W10 收口复核 client.js 并再次同步）。W10 收口将 client.js `CLIENT_REV` 由 'v1.1.1' bump 为 'v1.3.0-dev'（部署核对锚），client.js 同步部署目录后逐字节一致，部署副本 `CLIENT_REV` 核对为 'v1.3.0-dev'。复核另发现清单中的部署副本 lib/index.js 仍为 HEAD 版（缺 1.3.0-dev 的 dispatchFlowDefault 接线，属 W5 部署漏项），本工位写域只含 client.js，未补同步，已上报 lead。**lead 补同步（2026-12-11 18:2x）**：lib/index.js 与 update.md（本条目 W10 补记版）已补同步部署目录并 cmp 一致，另顺手对齐部署目录里的旧副本 scripts/test-counts.mjs（非运行面）；全目录 cmp 清点后除历史 .bak-* 备份外零不一致，修正口径：W5 实际同步 14/15 文件（漏 index.js），本行补齐即全批 15+1 文件齐。未提交、未发版保持占位：提交 hash 与发版字段待 lead 回填。
 
 **终审结论**：W6 主批终审 PASS-with-issues（两问题已处置）；W9 开关行终审 PASS-with-issues（本工位 W10 收口其中两项：update.md 补记与断言窗口化，CLIENT_REV bump 同批落地）。
+
+**文档收口（W11，2026-12-12）**：TODO.md 删除与机检去依赖：用户裁决用户不需要持久任务账本，后续待办靠会话内任务板与 update.md；pre-commit 同批要求收敛为仅 update.md；AGENTS.md 同批重组为六节（原九节归并，「建议升级插件」排队清单整节删除，未落地项不再引用）。
 
 ---
 
