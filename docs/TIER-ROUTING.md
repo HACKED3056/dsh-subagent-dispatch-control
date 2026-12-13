@@ -269,7 +269,7 @@
 - `ask:false` 纯咨询永不触发计划模式（更早分支已返回）；一次批准只放行一轮并发；
 - `lib/plan-gate.mjs` 纯内存、零 I/O、全入口 try/catch 静默；两个 Map 带 256 FIFO 上限，意图/批准 TTL 30 分钟；
 - **旧宿主无 `planMode` 服务**（返回 undefined 或缺 `get`/`set`）→ 三支全跳过，降级为改造前的旧确认卡路径（行为逐字不变）；
-- `installPlanGate` 的 disposer 并入 `index.js` 既有合并 effect；apply effect 计数契约（W4-26 后）：fakeCtx 6 / enabled:false 5 / 全服务 9，由开发态探针 `scripts/effect-probe.mjs` 实测（测试脚本不在发布包，见历史归档）。
+- `installPlanGate` 的 disposer 并入 `index.js` 既有合并 effect；apply effect 计数契约（W4-26 后）：fakeCtx 6 / enabled:false 5 / 全服务 10（1.3.1 第三段提示 effect 后由 9 升至 10），由开发态探针 `scripts/effect-probe.mjs` 实测（测试脚本不在发布包，见历史归档）。
 
 ### 测试
 

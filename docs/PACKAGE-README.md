@@ -799,7 +799,7 @@ Team 模式：未开启 → 并发仍可行，但各自独立、无任务板依�
 
 > **测试脚本不在发布包**：1.1.0 起仓库不再跟踪 `test/` 与 `scripts/`，发布 manifest 也没有任何 `test:*` scripts（`npm test` / `npm run test:*` 不是有效入口）。开发时从 `历史归档-测试脚本-*.zip` 恢复 `test/`、`scripts/` 后直接 `node test/<套件>.mjs` 运行；测试一律把 `DSH_TP_HOME` 指向 `mktemp -d`，绝不写真实 `~/.dsh`。
 
-常规套件 21 个（02 的 19 + 徽标 2），另有 `scripts/effect-probe.mjs`（effect 计数三档 6/5/9）与 `test-mutation.mjs`（36 个变异锚点；`--check-anchors` 只校验锚点）。历史抽取脚本 `scripts/extract-host-runtime.mjs` 已删除（测试 0 消费方；W6 工程类清理）。
+常规套件 21 个（02 的 19 + 徽标 2），另有 `scripts/effect-probe.mjs`（effect 计数三档 6/5/10）与 `test-mutation.mjs`（36 个变异锚点；`--check-anchors` 只校验锚点）。历史抽取脚本 `scripts/extract-host-runtime.mjs` 已删除（测试 0 消费方；W6 工程类清理）。
 
 路由可服务性预检由官方 `preflightChildLlmRoute` 负责，插件不再自带预检模块。
 
