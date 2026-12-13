@@ -4,6 +4,34 @@
 
 ---
 
+## 1.3.0（发版：并发判断会话级开关 + 闸门自证与纪律全局注入）— 2026-12-13
+
+**版本档位**：1.3.0（发版条目）。package.json 1.3.1-dev → 1.3.0（用户裁决：两批合并发布——开关与纪律注入本是同一痛点的两半，不拆版本）；README 版本徽标 1.2.0 → 1.3.0。
+
+**日期**：2026-12-13（Asia/Shanghai）。
+
+**提交 hash**：待发版提交回填（合并版提交落地后补）。
+
+**批次内容**（两大块合并：A. 并发判断会话级开关，2026-12-11 起 W1-W10 + W11/W12 文档收口；B. 闸门自证与纪律全局注入，2026-12-13 W1-W3。批次历史逐条明细见下方「1.3.1-dev」「1.3.0-dev」两节原始条目，内容保留不改）：
+
+**A 块（并发判断会话级开关，默认关）**：状态层 flow-state.mjs + /dispatch off|on 子命令 + plan-gate 批准旁路与摘除 + 三闸关态旁路（关闸不关账）+ suggest_concurrency 关态短路 + 系统提示段两态 + 子代理模型菜单拨杆开关行（官方 Switch 同构复刻 + W8 瘦身对齐菜单节奏）。
+**B 块（闸门自证与纪律全局注入）**：systemPrompt 第三段 team-preflight:conduct 四条核心纪律全局注入（任意 cwd 生效，不再依赖仓库 AGENTS.md）；闸降级可见化（异常/逃生阀/环境不可用分支注入「按放行处理+原因」，不再静默 warn）；串行降级事后检测（已授权 limit>=2 且最后一路 end 后 10 分钟零新派发 → 注入疑似未声明串行降级提醒，只提醒不拦）。
+**C 块（文档与机制收口）**：TODO.md 删除（用户裁决）+ pre-commit 机检去 TODO 依赖；AGENTS.md 九节 177 行重组为六节 146 行（排队清单整节删除，历史注脚收编）；全量 150 锚变异闸门禁通过（150/150 + 四路 rc0 + 60 分 41 秒，reports/rel-gate-130.md）。
+
+**测试数字**（`node scripts/test-counts.mjs` 实测，33 套件；与静态断言计数分列、不相加）：汇总行 check 合计 **6526 通过 / 0 失败**，33/33 套件退出码 0。关键套件：test.mjs 1756/0、test-client 1577/0、test-badge-client 590/0、test-integration 477/0、test-plan-gate 475/0、test-gap-client 183/0、test-flow-command 61/0、test-flow-gates 33/0、test-flow-tool 36/0、test-conduct-prompt 41/0、test-gate-notice 50/0。
+
+**锚号变化**：142 → 153（A 块 M143-M150 入组 8 条 + M20 重指向；B 块 M151-M153 入组 3 条；变异闸 SUITES 27 → 32；`--check-anchors` 153/153；全部逐锚 `--only` 抓取率 1/1）。全量 150 锚变异闸已在 153 锚口径前完成门禁（150/150 + rc0），153 口径的三新锚已逐锚定点红验证；153 锚全量整跑留下一发版批（如有）。
+
+**effect 计数三口径**：6 / 10 / 5（B 块前 6/9/5；conduct 第三段令全服务口径 +1，无 systemPrompt 服务档不登记空 effect——FIX17 纪律，计划 7/10/6 预估差异已留痕）。
+
+**路由对账**：A/B 块各工位计划档均为 magpie/auto/deepseek-flash · effort=max 显式三件套；终审两轮（W6 主批、W9 开关行 UI）均为 magpie/auto/glm-5.3-flashx 显式三件套，独立全新 agent；未见偏离记录。
+
+**终审结论**：W6 主批 PASS-with-issues（两问题已处置）；W9 开关行 PASS-with-issues（W10 收口其中两项）；B 块并入 1.3.0 前经 lead 独立复核（33 套件全绿 + 锚 153/153 复跑）。
+
+**部署状态**：开发期已按用户指示多次直推部署目录（开关 UI 验证，既成事实例外已在原条目留痕）；发版提交后将按文件清单精确同步（含从部署清单剔除 AGENTS.md 的既定裁决——避免部署副本被宿主指令链误读）；宿主重启生效，拨杆 UI 与 conduct 提示段待用户真机验收。
+
+---
+
 ## 1.3.1-dev 纪律全局注入 + 闸降级可见化 + 串行降级检测（W1-W3，2026-12-13）
 
 **版本徽标档位**：1.3.1-dev（未发版；package.json 1.3.0-dev → 1.3.1-dev）。
@@ -17,7 +45,7 @@
 1. **纪律全局注入**（W1）：`lib/services.mjs` 新增导出常量 `CONDUCT_PROMPT_TEXT`（283 码点，预算上限 400）与第三个 systemPrompt 段 `team-preflight:conduct`（order base+2、回退 502）；承载四条跨仓库纪律（错误不降级 / 阻塞声明 / 任务书粒度 / 禁复用）与段尾 AGENTS.md 指引句，纯静态字符串，判断层关态开态同串。新套件 `test/test-conduct-prompt.mjs` 41 断言。
 2. **闸降级可见化**（W2）：新增零依赖叶子模块 `lib/gate-notice.mjs`（231 行；容量 512 FIFO / TTL 20 分钟 / 读后清），并发确认闸四个降级分支在既有 `warnOnce` 之外叠加 `noteGateDegraded`，把「本次按放行处理 + 降级原因 + 放行不等于已授权」注入模型上下文；无会话键分支按取舍只留宿主日志（不造无法消费的假注入通道）。
 3. **串行降级检测**（W2）：`subagent/end` 收尾后记「最后一路 end」时刻，下一次派发进入 guard 判定前检查「距最后 end > 10 分钟且仍无在跑/在途」→ 入队 `serial-suspect` 提醒（只提醒不拦截、无定时器、每轮最多一次）；`lib/notice.mjs` post-execute 注入段新增两段 section。新套件 `test/test-gate-notice.mjs` 50 断言。
-4. **本收口工位（W3）**：版本与套件注册（package.json 1.3.0-dev → 1.3.1-dev、test:all 31 → 33、test-counts SUITES 31 → 33）；effect 三口径过期点同步（scripts/effect-probe.mjs expected 9 → 10、lib/index.js 注释 2 提示/9 → 3 提示/10、docs 两处 6/5/9 → 6/5/10）；变异闸 SUITES 30 → 32 并入 M151-M153 三锚；写域外最小必要同步：`test/test-gap-client.mjs` 8 处套件计数（SUITES 31 → 33、BADGE_DIR 输出 33 → 35 等）与 `test/test-main-4.mjs` [63] 版本期望 1.3.0-dev → 1.3.1-dev（不改则 9 条断言红）。
+4. **本收口工位（W3）**：版本与套件注册（package.json 1.3.0-dev → 1.3.1-dev、test:all 31 → 33、test-counts SUITES 31 → 33）；effect 三口径过期点同步（scripts/effect-probe.mjs expected 9 → 10、lib/index.js 注释 2 提示/9 → 3 提示/10、docs 两处 6/5/9 → 6/5/10）；变异闸 SUITES 30 → 32 并入 M151-M153 三锚；写域外最小必要同步：`test/test-gap-client.mjs` 8 处套件计数（SUITES 31 → 33、BADGE_DIR 输出 33 → 35 等）与 `test/test-main-4.mjs` [63] 版本期望 1.3.0-dev → 1.3.0（不改则 9 条断言红）。
 
 **测试数字**（`node scripts/test-counts.mjs` 实测，33 套件；与静态断言计数分列、不相加）：汇总行 check 合计 6526 通过 / 0 失败，33/33 套件退出码 0。关键套件：test.mjs 1756/0、test-client 1577/0、test-badge-client 590/0、test-badge-integration 86/0、test-integration 477/0、test-plan-gate 475/0、test-gap-client 183/0、test-conduct-prompt 41/0、test-gate-notice 50/0。package.json test:all 同集合 33 套件注册齐全（新增两套件已入列）。
 
